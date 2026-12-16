@@ -1,9 +1,26 @@
-from django.db.models import Q, Sum, Avg
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from django.db import models
+from django.db.models import Avg, Q, Sum
 from django.utils import timezone
 
-from .models import (Beacon, BranchesBox, Cable, CableMagazine, DateUpdate,
-                     Equipment, EquipmentInstallation, Execution,
-                     InclinedBlocks, NumberMine, Subsystem, Visual, ManualPercentage)
+from .models import (
+    Beacon,
+    BranchesBox,
+    Cable,
+    CableMagazine,
+    DateUpdate,
+    Equipment,
+    EquipmentInstallation,
+    Execution,
+    InclinedBlocks,
+    ManualPercentage,
+    NumberMine,
+    Subsystem,
+    Visual,
+)
 
 
 class BaseFilterService:
@@ -16,7 +33,10 @@ class BaseFilterService:
     - base_filter: Базовое условие (например, Q(execution_bool=True))
     """
 
-    model = None
+    if TYPE_CHECKING:
+        model: type[models.Model]
+    else:
+        model = None
     filter_config = {}
     default_order = None
     base_filter = Q()
@@ -48,22 +68,26 @@ class PercentService:
 
         if mine != "Все шахты":
             # Фильтруем по шахте
-            equipment_filters &= Q(equipment_install__number_mine__isnull=False,
-                                   equipment_install__number_mine__title=mine)
+            equipment_filters &= Q(
+                equipment_install__number_mine__isnull=False, equipment_install__number_mine__title=mine
+            )
             cable_filters &= Q(cable_magazine__number_mine__title=mine)
 
         if subsystem != "Все подсистемы":
             # Фильтруем по подсистеме
-            equipment_filters &= Q(equipment_install__subsystem__isnull=False,
-                                   equipment_install__subsystem__title=subsystem)
+            equipment_filters &= Q(
+                equipment_install__subsystem__isnull=False, equipment_install__subsystem__title=subsystem
+            )
             cable_filters &= Q(cable_magazine__subsystem__title=subsystem)
 
         if incl_blocks != "Все уклонные блоки":
             # Фильтруем по уклонному блоку
-            equipment_filters &= Q(equipment_install__inclined_blocks__isnull=False,
-                                   equipment_install__inclined_blocks__title=incl_blocks)
-            cable_filters &= Q(cable_magazine__inclined_blocks__isnull=False,
-                               cable_magazine__inclined_blocks__title=incl_blocks)
+            equipment_filters &= Q(
+                equipment_install__inclined_blocks__isnull=False, equipment_install__inclined_blocks__title=incl_blocks
+            )
+            cable_filters &= Q(
+                cable_magazine__inclined_blocks__isnull=False, cable_magazine__inclined_blocks__title=incl_blocks
+            )
 
         # Объединяем фильтры через OR
         filters = equipment_filters | cable_filters
@@ -261,7 +285,6 @@ class QuantityEqCabFilterService:
 
 # ВРЕМЕННОЕ РЕШЕНИЕ, УДАЛИТЬ ПОСЛЕ ЗАПОЛНЕНИЯ БД
 class PercentManualService:
-
     @staticmethod
     def get_mines_subsystems_incl_blocks():
         """Получает списки для формирования выборки."""
@@ -306,9 +329,10 @@ class PercentManualService:
             filters_mine &= Q(mine__title=mine_title)
 
             # Получаем проценты
-            percent_surface = ManualPercentage.objects.filter(
-                filters_surface).aggregate(avg=Avg('percent'))['avg'] or 0
-            percent_mine = ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg('percent'))['avg'] or 0
+            percent_surface = (
+                ManualPercentage.objects.filter(filters_surface).aggregate(avg=Avg("percent"))["avg"] or 0
+            )
+            percent_mine = ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg("percent"))["avg"] or 0
 
             # Если выбрана ТОЛЬКО поверхность - возвращаем процент по поверхности
             if mine == "Все шахты":
@@ -328,7 +352,7 @@ class PercentManualService:
                 else:
                     filters_mine &= Q(inclined_block__title=inclined_block)
 
-            return round(ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg('percent'))['avg'] or 0)
+            return round(ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg("percent"))["avg"] or 0)
 
         # Случай 3: Все шахты (общий процент)
-        return round(ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg('percent'))['avg'] or 0)
+        return round(ManualPercentage.objects.filter(filters_mine).aggregate(avg=Avg("percent"))["avg"] or 0)

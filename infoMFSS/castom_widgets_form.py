@@ -2,7 +2,6 @@ from django.forms import ModelChoiceField
 
 
 class CustomModelChoiceField(ModelChoiceField):
-
     def label_from_instance(self, obj):
         # Возвращаем форматированное значение для отображения в выпадающем списке
         if obj.title == "Все уклонные блоки":

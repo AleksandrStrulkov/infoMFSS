@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 from django import forms
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
@@ -9,8 +10,13 @@ from django.core.exceptions import ValidationError
 # from catalog.forms import StyleFormMixin
 from users.models import User
 
+if TYPE_CHECKING:
+    StyleFormBase = forms.Form
+else:
+    StyleFormBase = object
 
-class StyleFormMixin:
+
+class StyleFormMixin(StyleFormBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field_name, field in self.fields.items():
@@ -68,7 +74,7 @@ class RegisterForm(StyleFormMixin, UserCreationForm):
         )
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         phone = cleaned_data.get("phone")
         last_name = cleaned_data.get("last_name")
         first_name = cleaned_data.get("first_name")
@@ -111,16 +117,14 @@ class InviteDisplayForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["invite_url"].initial = invite_url
         if active_invitation is not None:
-            self.fields["invite_url"].help_text = (
-                f"Ссылка действует до {active_invitation.expires_at:%d.%m.%Y %H:%M}."
-            )
+            self.fields["invite_url"].help_text = f"Ссылка действует до {active_invitation.expires_at:%d.%m.%Y %H:%M}."
         else:
             self.fields["invite_url"].help_text = "Активных ссылок нет. Создайте новую ссылку ниже."
 
 
 class SMSVerificationForm(forms.Form):
     code = forms.CharField(
-        label=False,
+        label="",
         max_length=4,
         min_length=4,
         widget=forms.TextInput(

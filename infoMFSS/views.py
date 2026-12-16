@@ -1,4 +1,5 @@
 import logging
+from typing import cast
 
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
@@ -47,6 +48,7 @@ from infoMFSS.models import (
     Visual,
 )
 from infoMFSS.services_logger import LoggingMixin, logger_context_info, logger_context_warning, logger_form_valid
+from users.models import User
 
 from .params import FilterParams
 from .services import (
@@ -646,7 +648,7 @@ class VisualView(LoggingMixin, LoginRequiredMixin, FormView):
             )
 
             for visual in context["visual_list"]:
-                context["pdf_visual"] = visual.file_pdf
+                context["pdf_visual"] = cast(Visual, visual).file_pdf
             print(context)
             logger_context_info(self)
         except Exception as e:
@@ -836,8 +838,8 @@ class ContactFormView(LoggingMixin, FormView):
     def get_initial(self):
         initial = super().get_initial()
         if self.request.user.is_authenticated:
-            initial["email"] = self.request.user.email  # Подставляем email авторизованного пользователя
-            initial["name"] = self.request.user.first_name  # Подставляем имя авторизованного пользователя
+            initial["email"] = cast(User, self.request.user).email  # Подставляем email авторизованного пользователя
+            initial["name"] = cast(User, self.request.user).first_name  # Подставляем имя авторизованного пользователя
         return initial
 
 

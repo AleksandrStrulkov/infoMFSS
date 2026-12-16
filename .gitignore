@@ -185,3 +185,9 @@ frontend/.vite/
 
 
 certbot/
+
+# Local Docker development files (not deployed)
+/Dockerfile.local
+/Dockerfile.local.dockerignore
+/docker-compose.local.yml
+/nginx/nginx.local.conf

@@ -1,16 +1,28 @@
-import logging
+from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING, TypedDict
+
+from django.core.exceptions import ValidationError
 from django.db import connection, models
 from django.utils import timezone
-from django.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
-NULLABLE = {"blank": True, "null": True}
+
+class NullableOptions(TypedDict):
+    blank: bool
+    null: bool
+
+
+NULLABLE: NullableOptions = {"blank": True, "null": True}
 
 
 class NumberMine(models.Model):
     """Номера шахт"""
+
+    if TYPE_CHECKING:
+        id: int
 
     NAME = (
         ("Нефтешахта №1", "Нефтешахта №1"),
@@ -23,13 +35,13 @@ class NumberMine(models.Model):
     address_mine = models.CharField(max_length=250, verbose_name="Адрес шахты", **NULLABLE)
     slug = models.SlugField(max_length=15, unique=True, verbose_name="slug", **NULLABLE)
 
-    def __str__(self):
-        return self.title
-
     class Meta:
         verbose_name = "нефтешахта"
         verbose_name_plural = "нефтешахты"
         ordering = ["title"]
+
+    def __str__(self):
+        return self.title
 
     @classmethod
     def truncate_table_restart_id(cls):
@@ -39,6 +51,9 @@ class NumberMine(models.Model):
 
 class InclinedBlocks(models.Model):
     """Уклонные блоки"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=100, verbose_name="Название уклонного блока")
     number_mine = models.ForeignKey(
@@ -51,20 +66,23 @@ class InclinedBlocks(models.Model):
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
     slug = models.SlugField(max_length=150, unique=True, verbose_name="slug", **NULLABLE)
 
+    class Meta:
+        verbose_name = "уклонный блок"
+        verbose_name_plural = "уклонные блоки"
+        ordering = ["number_mine"]
+
     def __str__(self):
         if self.number_mine is not None:
             return f"{self.title} (НШ-{self.number_mine.title[-1]})"
         else:
             return self.title
 
-    class Meta:
-        verbose_name = "уклонный блок"
-        verbose_name_plural = "уклонные блоки"
-        ordering = ["number_mine"]
-
 
 class Tunnel(models.Model):
     """Выработка"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=100, verbose_name="Выработка")
     number_mine = models.ForeignKey(
@@ -82,6 +100,17 @@ class Tunnel(models.Model):
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
     name_slag = models.CharField(max_length=100, verbose_name="Генерация slag", **NULLABLE)
 
+    class Meta:
+        verbose_name = "выработка"
+        verbose_name_plural = "выработки"
+        ordering = ["number_mine"]
+
+    def __str__(self):
+        if self.inclined_blocks is not None:
+            return f"{self.title} {self.inclined_blocks} (НШ-{self.number_mine.title[-1]})"
+        else:
+            return f"{self.title} (НШ-{self.number_mine.title[-1]})"
+
     def save(self, *args, **kwargs):
         # Генерируем name перед сохранением
         if self.inclined_blocks is not None:
@@ -90,20 +119,12 @@ class Tunnel(models.Model):
             self.name_slag = f"{self.title} {self.number_mine}"
         super().save(*args, **kwargs)
 
-    def __str__(self):
-        if self.inclined_blocks is not None:
-            return f"{self.title} {self.inclined_blocks} (НШ-{self.number_mine.title[-1]})"
-        else:
-            return f"{self.title} (НШ-{self.number_mine.title[-1]})"
-
-    class Meta:
-        verbose_name = "выработка"
-        verbose_name_plural = "выработки"
-        ordering = ["number_mine"]
-
 
 class Unit(models.Model):
     """Единица измерения количества"""
+
+    if TYPE_CHECKING:
+        id: int
 
     NAME = (("м.", "м."), ("км.", "км."), ("шт.", "шт."))
     DESCRIPTION = (
@@ -115,44 +136,59 @@ class Unit(models.Model):
     title = models.CharField(max_length=10, verbose_name="Краткое описание", choices=NAME)
     description = models.CharField(max_length=15, verbose_name="Описание", choices=DESCRIPTION)
 
-    def __str__(self):
-        return f"{self.title}"
-
     class Meta:
         verbose_name = "единица измерения"
         verbose_name_plural = "единицы измерения"
         ordering = ["title"]
 
+    def __str__(self):
+        return f"{self.title}"
+
 
 class Subsystem(models.Model):
     """Подсистема"""
 
+    if TYPE_CHECKING:
+        id: int
+
     title = models.CharField(max_length=50, verbose_name="Подсистема")
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
     slug = models.SlugField(max_length=150, unique=True, verbose_name="slug", **NULLABLE)
-
-    def __str__(self):
-        return f"{self.title}"
 
     class Meta:
         verbose_name = "подсистема"
         verbose_name_plural = "подсистемы"
         ordering = ["id"]
 
+    def __str__(self):
+        return f"{self.title}"
+
 
 class Equipment(models.Model):
     """Перечень оборудования"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=150, verbose_name="Оборудование", **NULLABLE)
     device_type = models.CharField(max_length=50, verbose_name="Тип", **NULLABLE)
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
     subsystem = models.ForeignKey(
-        Subsystem, related_name="subsystem_equipment", on_delete=models.CASCADE, verbose_name="Подсистема", **NULLABLE
+        Subsystem,
+        related_name="subsystem_equipment",
+        on_delete=models.CASCADE,
+        verbose_name="Подсистема",
+        **NULLABLE,
     )
     slug = models.SlugField(max_length=150, unique=True, verbose_name="slug", **NULLABLE)
     file_pdf = models.FileField(upload_to="pdf", **NULLABLE, verbose_name="Руководство по эксплуатации")
     file_passport = models.FileField(upload_to="pdf_passport", **NULLABLE, verbose_name="Паспорт")
     file_certificate = models.FileField(upload_to="pdf_certificate", **NULLABLE, verbose_name="Сертификат")
+
+    class Meta:
+        verbose_name = "оборудование"
+        verbose_name_plural = "оборудования"
+        ordering = ["-id"]
 
     def __str__(self):
         return self.title
@@ -166,14 +202,12 @@ class Equipment(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    class Meta:
-        verbose_name = "оборудование"
-        verbose_name_plural = "оборудования"
-        ordering = ["-id"]
-
 
 class Cable(models.Model):
     """Перечень кабелей"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=100, verbose_name="Кабель")
     device_type = models.CharField(max_length=50, verbose_name="Тип", **NULLABLE)
@@ -181,6 +215,11 @@ class Cable(models.Model):
     file_pdf = models.FileField(upload_to="pdf", **NULLABLE, verbose_name="Руководство по эксплуатации")
     file_passport = models.FileField(upload_to="pdf_passport", **NULLABLE, verbose_name="Паспорт")
     file_certificate = models.FileField(upload_to="pdf_certificate", **NULLABLE, verbose_name="Сертификат")
+
+    class Meta:
+        verbose_name = "кабель"
+        verbose_name_plural = "кабели"
+        ordering = ["-id"]
 
     def __str__(self):
         return f"{self.title}"
@@ -193,14 +232,12 @@ class Cable(models.Model):
                 f"Создан новый кабель: {self.title} (ID: {self.id})", extra={"classname": self.__class__.__name__}
             )
 
-    class Meta:
-        verbose_name = "кабель"
-        verbose_name_plural = "кабели"
-        ordering = ["-id"]
-
 
 class PointPhone(models.Model):
     """Точка телефонии"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=100, verbose_name="Обозначение в проекте")
     number_mine = models.ForeignKey(
@@ -230,6 +267,11 @@ class PointPhone(models.Model):
     serial_number = models.CharField(max_length=50, verbose_name="Зав. №", **NULLABLE)
     device_type = models.CharField(max_length=50, verbose_name="Тип", **NULLABLE)
 
+    class Meta:
+        verbose_name = "точка телефонии"
+        verbose_name_plural = "точки телефонии"
+        ordering = ["-id"]
+
     def __str__(self):
         return f"{self.title}/{self.subscriber_number} (НШ-{self.number_mine.title[-1]})"
 
@@ -242,14 +284,12 @@ class PointPhone(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    class Meta:
-        verbose_name = "точка телефонии"
-        verbose_name_plural = "точки телефонии"
-        ordering = ["-id"]
-
 
 class BranchesBox(models.Model):
     """Распределительные коробки"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.CharField(max_length=100, verbose_name="Обозначение в проекте")
     inclined_blocks = models.ForeignKey(
@@ -264,10 +304,18 @@ class BranchesBox(models.Model):
         NumberMine, verbose_name="Шахта", related_name="mine_boxs", on_delete=models.CASCADE
     )
     tunnel = models.ForeignKey(
-        Tunnel, related_name="tunnel_boxs", on_delete=models.CASCADE, verbose_name="Выработка", **NULLABLE
+        Tunnel,
+        related_name="tunnel_boxs",
+        on_delete=models.CASCADE,
+        verbose_name="Выработка",
+        **NULLABLE,
     )
     subsystem = models.ForeignKey(
-        Subsystem, related_name="sub_boxs", on_delete=models.CASCADE, verbose_name="Подсистема", **NULLABLE
+        Subsystem,
+        related_name="sub_boxs",
+        on_delete=models.CASCADE,
+        verbose_name="Подсистема",
+        **NULLABLE,
     )
     equipment = models.ForeignKey(
         "EquipmentInstallation",
@@ -283,6 +331,14 @@ class BranchesBox(models.Model):
     serial_number = models.CharField(max_length=50, verbose_name="Зав. №", **NULLABLE)
     device_type = models.CharField(max_length=50, verbose_name="Тип", **NULLABLE)
 
+    class Meta:
+        verbose_name = "распред.коробка"
+        verbose_name_plural = "распред.коробки"
+        ordering = ["title"]
+
+    def __str__(self):
+        return f"{self.title} (НШ-{self.number_mine.title[-1]})"
+
     def save(self, *args, **kwargs):
         # Генерируем name перед сохранением
         self.name_slag = (
@@ -296,17 +352,12 @@ class BranchesBox(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    def __str__(self):
-        return f"{self.title} (НШ-{self.number_mine.title[-1]})"
-
-    class Meta:
-        verbose_name = "распред.коробка"
-        verbose_name_plural = "распред.коробки"
-        ordering = ["title"]
-
 
 class CableMagazine(models.Model):
     """Кабельный журнал"""
+
+    if TYPE_CHECKING:
+        id: int
 
     cable = models.ForeignKey(
         Cable,
@@ -355,6 +406,20 @@ class CableMagazine(models.Model):
     )
     slug = models.SlugField(max_length=150, unique=True, verbose_name="slug", **NULLABLE)
 
+    class Meta:
+        verbose_name = "отдельную позицию"
+        verbose_name_plural = "кабельный журнал"
+        ordering = ["-id"]
+
+    def __str__(self):
+        if self.inclined_blocks:
+            return (
+                f"{self.cable.title}-({self.name})-{self.subsystem}"
+                f" {self.inclined_blocks} (НШ-{self.number_mine.title[-1]})"
+            )
+        else:
+            return f"{self.cable.title}-({self.name})-{self.subsystem} (НШ-{self.number_mine.title[-1]})"
+
     def save(self, *args, **kwargs):
         # Генерируем name с проверкой на None
         if self.track_from and self.track_to:
@@ -373,23 +438,12 @@ class CableMagazine(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    def __str__(self):
-        if self.inclined_blocks:
-            return (
-                f"{self.cable.title}-({self.name})-{self.subsystem}"
-                f" {self.inclined_blocks} (НШ-{self.number_mine.title[-1]})"
-            )
-        else:
-            return f"{self.cable.title}-({self.name})-{self.subsystem} (НШ-{self.number_mine.title[-1]})"
-
-    class Meta:
-        verbose_name = "отдельную позицию"
-        verbose_name_plural = "кабельный журнал"
-        ordering = ["-id"]
-
 
 class EquipmentInstallation(models.Model):
     """Место установки оборудования"""
+
+    if TYPE_CHECKING:
+        id: int
 
     title = models.ForeignKey(
         Equipment, related_name="eq_installs", on_delete=models.CASCADE, verbose_name="Оборудование"
@@ -451,6 +505,11 @@ class EquipmentInstallation(models.Model):
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
     file_graphics = models.FileField(upload_to="pdf_graphics", **NULLABLE)
 
+    class Meta:
+        verbose_name = "место установки оборудования"
+        verbose_name_plural = "места установки оборудования"
+        ordering = ["-id"]
+
     def __str__(self):
         return f"{self.title}-({self.name})/{self.subsystem}/{self.tunnel}"
 
@@ -488,14 +547,12 @@ class EquipmentInstallation(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    class Meta:
-        verbose_name = "место установки оборудования"
-        verbose_name_plural = "места установки оборудования"
-        ordering = ["-id"]
-
 
 class Execution(models.Model):
     """Отчет выполнения работ"""
+
+    if TYPE_CHECKING:
+        id: int
 
     equipment_install = models.ForeignKey(
         EquipmentInstallation,
@@ -515,6 +572,11 @@ class Execution(models.Model):
     date_start = models.DateField(verbose_name="Дата начала", **NULLABLE)
     date_end = models.DateField(verbose_name="Дата завершения", **NULLABLE)
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
+
+    class Meta:
+        verbose_name = "выполнение работы"
+        verbose_name_plural = "отчет выполнения работ"
+        ordering = ["equipment_install"]
 
     def __str__(self):
         if self.equipment_install:
@@ -539,32 +601,37 @@ class Execution(models.Model):
                     extra={"classname": self.__class__.__name__},
                 )
 
-    class Meta:
-        verbose_name = "выполнение работы"
-        verbose_name_plural = "отчет выполнения работ"
-        ordering = ["equipment_install"]
-
 
 class DateUpdate(models.Model):
     """Дата последнего изменения"""
 
+    if TYPE_CHECKING:
+        id: int
+
     update = models.DateTimeField(
-        verbose_name="Дата обновления данных", auto_now=False, auto_now_add=False, default=timezone.now, **NULLABLE
+        verbose_name="Дата обновления данных",
+        auto_now=False,
+        auto_now_add=False,
+        default=timezone.now,
+        **NULLABLE,
     )
     description = models.TextField(verbose_name="Краткое описание", **NULLABLE)
-
-    def __str__(self) -> str:
-        local_time = timezone.localtime(self.update)
-        return local_time.strftime("%d.%m.%Y %H:%M")
 
     class Meta:
         verbose_name = "дата последнего изменения"
         verbose_name_plural = "даты последнего изменения"
         ordering = ["-update"]
 
+    def __str__(self) -> str:
+        local_time = timezone.localtime(self.update)
+        return local_time.strftime("%d.%m.%Y %H:%M")
+
 
 class Violations(models.Model):
     """Нарушения"""
+
+    if TYPE_CHECKING:
+        id: int
 
     number_act = models.CharField(max_length=100, verbose_name="Номер акта", **NULLABLE)
     date_act = models.DateField(verbose_name="Дата проверки", **NULLABLE)
@@ -576,6 +643,11 @@ class Violations(models.Model):
     execution_bool = models.BooleanField(verbose_name="Нарушение устранено", default=False)
     file_act = models.FileField(upload_to="pdf_act", **NULLABLE, verbose_name="Акт")
     file_notification = models.FileField(upload_to="pdf_notifications", **NULLABLE, verbose_name="Уведомление")
+
+    class Meta:
+        verbose_name = "нарушение"
+        verbose_name_plural = "нарушения"
+        ordering = ["date_act"]
 
     def __str__(self):
         return f"{self.number_act} от {self.date_act}"
@@ -589,27 +661,46 @@ class Violations(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    class Meta:
-        verbose_name = "нарушение"
-        verbose_name_plural = "нарушения"
-        ordering = ["date_act"]
-
 
 class Visual(models.Model):
+    if TYPE_CHECKING:
+        id: int
+
     number_mine = models.ForeignKey(
-        NumberMine, verbose_name="Шахта", related_name="mine_visual", on_delete=models.CASCADE, **NULLABLE
+        NumberMine,
+        verbose_name="Шахта",
+        related_name="mine_visual",
+        on_delete=models.CASCADE,
+        **NULLABLE,
     )
     subsystem = models.ForeignKey(
-        Subsystem, related_name="sub_visual", on_delete=models.CASCADE, verbose_name="Подсистема", **NULLABLE
+        Subsystem,
+        related_name="sub_visual",
+        on_delete=models.CASCADE,
+        verbose_name="Подсистема",
+        **NULLABLE,
     )
     equipment = models.ForeignKey(
-        Equipment, related_name="equipment_visual", on_delete=models.CASCADE, verbose_name="Оборудование", **NULLABLE
+        Equipment,
+        related_name="equipment_visual",
+        on_delete=models.CASCADE,
+        verbose_name="Оборудование",
+        **NULLABLE,
     )
     cable = models.ForeignKey(
-        Cable, related_name="cable_visual", on_delete=models.CASCADE, verbose_name="Кабель", **NULLABLE
+        Cable,
+        related_name="cable_visual",
+        on_delete=models.CASCADE,
+        verbose_name="Кабель",
+        **NULLABLE,
     )
     file_pdf = models.FileField(upload_to="pdf_visual", **NULLABLE, verbose_name="Файл")
     data = models.DateTimeField(auto_now=True, verbose_name="Дата изменения")
+
+    class Meta:
+        verbose_name = "визуализация"
+        verbose_name_plural = "визуализации"
+        ordering = ["number_mine"]
 
     def __str__(self):
         return f"{self.equipment} ({self.number_mine}, {self.subsystem})"
@@ -623,14 +714,12 @@ class Visual(models.Model):
                 extra={"classname": self.__class__.__name__},
             )
 
-    class Meta:
-        verbose_name = "визуализация"
-        verbose_name_plural = "визуализации"
-        ordering = ["number_mine"]
-
 
 class Beacon(models.Model):
     """Маячки"""
+
+    if TYPE_CHECKING:
+        id: int
 
     designation = models.CharField(max_length=50, verbose_name="Обозн. в проекте", unique=True)
     subsystem = models.CharField(max_length=20, verbose_name="Подсистема", default="Позиционирование")
@@ -661,18 +750,22 @@ class Beacon(models.Model):
     execution_bool = models.BooleanField(verbose_name="Установлен", default=False)
     data = models.DateField(verbose_name="Дата монтажа")
 
-    def __str__(self):
-        return f"{self.designation} ({self.number_mine.title})"
-
     class Meta:
         verbose_name = "бикон"
         verbose_name_plural = "биконы"
         ordering = ["number_mine"]
 
+    def __str__(self):
+        return f"{self.designation} ({self.number_mine.title})"
+
 
 # ВРЕМЕННО, УДАЛИТЬ ПОСЛЕ ЗАПОЛНЕНИЯ БД
 class DailyNumbersMine(models.Model):
     """Обновление процента выполнения вручную"""
+
+    if TYPE_CHECKING:
+        id: int
+
     date = models.DateTimeField(auto_now_add=True)
     nsh1 = models.IntegerField(default=0)
     nsh2 = models.IntegerField(default=0)
@@ -681,8 +774,8 @@ class DailyNumbersMine(models.Model):
 
     class Meta:
         verbose_name_plural = "Ручное обновление процентов выполнения"
-        get_latest_by = 'date'
-        ordering = ['-date']
+        get_latest_by = "date"
+        ordering = ["-date"]
 
     def __str__(self):
         return f"Numbers at {self.date}"
@@ -690,10 +783,17 @@ class DailyNumbersMine(models.Model):
 
 # ВРЕМЕННО, УДАЛИТЬ ПОСЛЕ ЗАПОЛНЕНИЯ БД
 class ManualPercentage(models.Model):
+    if TYPE_CHECKING:
+        id: int
+
     mine = models.ForeignKey(NumberMine, on_delete=models.CASCADE, verbose_name="Шахта", **NULLABLE)
-    surface = models.ForeignKey('Surface', on_delete=models.CASCADE, verbose_name="Поверхность", **NULLABLE)
-    inclined_block = models.ForeignKey(InclinedBlocks, on_delete=models.CASCADE, verbose_name="Уклонный блок",
-                                       **NULLABLE)
+    surface = models.ForeignKey("Surface", on_delete=models.CASCADE, verbose_name="Поверхность", **NULLABLE)
+    inclined_block = models.ForeignKey(
+        InclinedBlocks,
+        on_delete=models.CASCADE,
+        verbose_name="Уклонный блок",
+        **NULLABLE,
+    )
     subsystem = models.ForeignKey(Subsystem, on_delete=models.CASCADE, verbose_name="Подсистема")
     percent = models.PositiveIntegerField(verbose_name="Процент выполнения", help_text="Значение от 0 до 100%")
     date = models.DateField(verbose_name="Дата", auto_now_add=True)
@@ -701,7 +801,7 @@ class ManualPercentage(models.Model):
     class Meta:
         verbose_name = "Ручной процент выполнения"
         verbose_name_plural = "Ручные проценты выполнения"
-        unique_together = [['mine', 'inclined_block', 'subsystem', 'date']]
+        unique_together = [["mine", "inclined_block", "subsystem", "date"]]
 
     def __str__(self):
         parts = []
@@ -729,22 +829,22 @@ class ManualPercentage(models.Model):
 # ВРЕМЕННО, УДАЛИТЬ ПОСЛЕ ЗАПОЛНЕНИЯ БД
 class Surface(models.Model):
     """Поверхность, привязанная к конкретной шахте"""
-    mine = models.ForeignKey(
-        NumberMine,
-        on_delete=models.CASCADE,
-        verbose_name="Шахта",
-        related_name='surfaces'
-    )
-    title = models.CharField(
-        max_length=100,
-        default="Поверхность",
-        verbose_name="Название"
-    )
 
-    def __str__(self):
-        return f"{self.title} (НШ-{self.mine.title[-1]})"
+    if TYPE_CHECKING:
+        id: int
+
+    mine = models.ForeignKey(NumberMine, on_delete=models.CASCADE, verbose_name="Шахта", related_name="surfaces")
+    title = models.CharField(max_length=100, default="Поверхность", verbose_name="Название")
 
     class Meta:
         verbose_name = "поверхность"
         verbose_name_plural = "поверхности"
-        unique_together = [['mine', 'title',]]
+        unique_together = [
+            [
+                "mine",
+                "title",
+            ]
+        ]
+
+    def __str__(self):
+        return f"{self.title} (НШ-{self.mine.title[-1]})"

@@ -27,7 +27,7 @@ from users.views import LoginView
 # Mount account routes under /users/ and login under /login/ in one namespace.
 users_namespace = (
     [
-        *[path(f"users/{pattern.pattern}", pattern.callback, name=pattern.name) for pattern in users_patterns],
+        *[path(f"users/{pattern.pattern}", pattern.callback, name=pattern.name or "") for pattern in users_patterns],
         path("login/", LoginView.as_view(), name="login"),
     ],
     "users",

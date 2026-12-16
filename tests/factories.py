@@ -3,8 +3,7 @@ import random
 import factory
 import faker
 
-from infoMFSS.models import (Cable, Equipment, InclinedBlocks, NumberMine,
-                             PointPhone, Subsystem, Tunnel)
+from infoMFSS.models import Cable, Equipment, InclinedBlocks, NumberMine, PointPhone, Subsystem, Tunnel
 from users.models import AllowedPerson, User
 
 fake = faker.Faker("ru_RU")
@@ -37,8 +36,8 @@ class UserFactory(factory.django.DjangoModelFactory):
     telegram_id = factory.Faker("uuid4")
     is_activated = False
     is_active = False
-    location_of_work = factory.Faker("company", locale="ru_RU")
-    post = factory.Faker("job", locale="ru_RU")
+    location_of_work = "Тестовая организация"
+    post = "Инженер"
 
 
 class NumberMineFactory(factory.django.DjangoModelFactory):
@@ -133,9 +132,9 @@ class PointPhoneFactory(factory.django.DjangoModelFactory):
 
 class EquipmentFormFactory(factory.Factory):
     class Meta:
-        model = Equipment
+        model = dict
 
-    number_mine = factory.LazyAttribute(lambda o: NumberMineFactory(title="Все шахты").id)
-    subsystems = factory.LazyAttribute(lambda o: SubsystemFactory(title="Все подсистемы").id)
-    incl_blocks = factory.LazyAttribute(lambda o: InclinedBlocksFactory(title="Все уклонные блоки").id)
-    equipment = factory.LazyFunction(lambda: EquipmentFactory(title="Все оборудование").id)
+    number_mines = factory.LazyAttribute(lambda o: NumberMineFactory(title="Все шахты").title)
+    subsystems = factory.LazyAttribute(lambda o: SubsystemFactory(title="Все подсистемы").title)
+    incl_blocks = factory.LazyAttribute(lambda o: InclinedBlocksFactory(title="Все уклонные блоки").title)
+    equipment = factory.LazyFunction(lambda: EquipmentFactory(title="Все оборудование").title)

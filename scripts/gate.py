@@ -17,7 +17,8 @@ def main() -> None:
 
     run_command([sys.executable, "-m", "ruff", "check", target], "ruff check (линтинг и импорты)")
     run_command([sys.executable, "-m", "ruff", "format", "--check", target], "ruff format (стиль и отступы)")
-    run_command([sys.executable, "-m", "basedpyright", target], "basedpyright (строгие типы)")
+    type_targets = [] if target == "." else [target]
+    run_command([sys.executable, "-m", "basedpyright", *type_targets], "basedpyright (configured type checks)")
 
     pytest_target = target if target.startswith("tests") or "test" in target else "tests"
     run_command(

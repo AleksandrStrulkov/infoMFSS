@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import cast
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -10,7 +11,8 @@ from django.contrib.auth.views import LoginView as BaseLoginView
 from django.contrib.auth.views import LogoutView as BaseLogoutView
 from django.contrib.auth.views import PasswordChangeDoneView, PasswordChangeView
 from django.contrib.messages.views import SuccessMessageMixin
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest
+from django.http.response import HttpResponseBase
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
@@ -47,7 +49,7 @@ class LoginView(LoggingMixin, BaseLoginView):
 class LegacyLoginRedirectView(TemplateView):
     """Keep old GET bookmarks while accepting legacy login form POSTs."""
 
-    def get(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+    def get(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponseBase:
         destination = reverse("users:login")
         next_url = request.GET.get("next", "")
         if next_url and url_has_allowed_host_and_scheme(
@@ -56,7 +58,7 @@ class LegacyLoginRedirectView(TemplateView):
             destination += "?" + urlencode({"next": next_url}, safe="/")
         return redirect(destination)
 
-    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponseBase:
         # Authenticate in place: preserve POST bodies instead of redirecting credentials.
         return LoginView.as_view()(request, *args, **kwargs)
 
@@ -98,7 +100,7 @@ class RegisterView(FormView):
     form_class = RegisterForm
     template_name = "users/register.html"
 
-    def dispatch(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+    def dispatch(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponseBase:
         self.invitation = get_valid_invitation(str(kwargs["token"]))
         if self.invitation is None:
             response = render(request, "users/registration_invalid.html")
@@ -110,11 +112,13 @@ class RegisterView(FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        assert self.invitation is not None
         context["inviter"] = self.invitation.created_by
         context["title"] = "Регистрация по приглашению"
         return context
 
     def form_valid(self, form):
+        assert self.invitation is not None
         user = form.save(commit=False)
         try:
             user = redeem_invitation(self.invitation.token, user)
@@ -126,9 +130,9 @@ class RegisterView(FormView):
 
 @method_decorator(require_POST, name="dispatch")
 class CreateInvitationView(LoginRequiredMixin, TemplateView):
-    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponseBase:
         try:
-            create_invitation(request.user)
+            create_invitation(cast(User, request.user))
             messages.success(request, "Ссылка-приглашение создана.")
         except InvitationLimitReached:
             messages.error(request, "Достигнут предел действующих приглашений.")
@@ -149,7 +153,7 @@ class UserUpdateView(LoggingMixin, LoginRequiredMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context["active_invitations"] = [
             (self.request.build_absolute_uri(reverse("users:register", kwargs={"token": invite.token})), invite)
-            for invite in active_invitations(self.request.user)
+            for invite in active_invitations(cast(User, self.request.user))
         ]
         active_invitation = context["active_invitations"][0][1] if context["active_invitations"] else None
         invite_url = context["active_invitations"][0][0] if context["active_invitations"] else ""
@@ -157,7 +161,7 @@ class UserUpdateView(LoggingMixin, LoginRequiredMixin, UpdateView):
             active_invitation=active_invitation,
             invite_url=invite_url,
         )
-        context["redeemed_invitations"] = redeemed_invitations(self.request.user)
+        context["redeemed_invitations"] = redeemed_invitations(cast(User, self.request.user))
         return context
 
     def form_valid(self, form):

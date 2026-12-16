@@ -1,18 +1,31 @@
-from captcha.fields import CaptchaField
+from __future__ import annotations
+
+from typing import cast
+
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Field, Layout
 from django import forms
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
-from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Field, Div, Submit
 
 from infoMFSS.castom_widgets_form import CustomModelChoiceField
-from infoMFSS.models import (Beacon, BranchesBox, Cable, CableMagazine,
-                             DateUpdate, Equipment, EquipmentInstallation,
-                             Execution, InclinedBlocks, NumberMine, PointPhone,
-                             Subsystem, Violations, Visual, Surface)
-from django.urls import reverse_lazy
+from infoMFSS.models import (
+    Beacon,
+    BranchesBox,
+    Cable,
+    CableMagazine,
+    DateUpdate,
+    Equipment,
+    EquipmentInstallation,
+    Execution,
+    InclinedBlocks,
+    NumberMine,
+    PointPhone,
+    Subsystem,
+    Surface,
+    Violations,
+    Visual,
+)
 
 
 class InfoFormMixin(forms.Form):
@@ -31,14 +44,18 @@ class InfoFormMixin(forms.Form):
     )
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         # if "number_mines" in cleaned_data:
-        number_mines = cleaned_data.get("number_mines").title
+        number_mine = cleaned_data.get("number_mines")
+        incl_block = cleaned_data.get("incl_blocks")
+        if number_mine is None or incl_block is None:
+            return cleaned_data
+        number_mines = number_mine.title
         # if "incl_block" in cleaned_data:
-        incl_blocks = cleaned_data.get("incl_blocks").title
+        incl_blocks = incl_block.title
         subsystems = None
-        if "subsystems" in cleaned_data:
-            subsystems = cleaned_data.get("subsystems").title
+        if cleaned_data.get("subsystems") is not None:
+            subsystems = cleaned_data["subsystems"].title
         # incl_blocks = cleaned_data.get('incl_blocks').title
 
         # Получаем списки значений из базы данных
@@ -66,7 +83,7 @@ class InfoFormMixin(forms.Form):
         # Добавляем "Все шахты" и реальные объекты
         all_number_mines_option = NumberMine.objects.filter(title="Все шахты").first()
         if all_number_mines_option:
-            self.fields["number_mines"].queryset = NumberMine.objects.annotate(
+            cast(forms.ModelChoiceField, self.fields["number_mines"]).queryset = NumberMine.objects.annotate(
                 custom_order=Case(
                     When(id=all_number_mines_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
                     default=Value(1),  # Все остальные получают порядок 1
@@ -74,11 +91,11 @@ class InfoFormMixin(forms.Form):
                 )
             ).order_by("custom_order", "title")
         else:
-            self.fields["number_mines"].queryset = NumberMine.objects.all()
+            cast(forms.ModelChoiceField, self.fields["number_mines"]).queryset = NumberMine.objects.all()
 
         all_subsystems_option = Subsystem.objects.filter(title="Все подсистемы").first()
         if all_subsystems_option:
-            self.fields["subsystems"].queryset = Subsystem.objects.annotate(
+            cast(forms.ModelChoiceField, self.fields["subsystems"]).queryset = Subsystem.objects.annotate(
                 custom_order=Case(
                     When(id=all_subsystems_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
                     default=Value(1),  # Все остальные получают порядок 1
@@ -86,12 +103,12 @@ class InfoFormMixin(forms.Form):
                 )
             ).order_by("custom_order", "title")
         else:
-            self.fields["subsystems"].queryset = Subsystem.objects.all()
+            cast(forms.ModelChoiceField, self.fields["subsystems"]).queryset = Subsystem.objects.all()
 
         # Добавляем "Все шахты" и реальные объекты
         all_blocks_option = InclinedBlocks.objects.filter(title="Все уклонные блоки").first()
         if all_blocks_option:
-            self.fields["incl_blocks"].queryset = InclinedBlocks.objects.annotate(
+            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = InclinedBlocks.objects.annotate(
                 custom_order=Case(
                     When(id=all_blocks_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
                     default=Value(1),  # Все остальные получают порядок 1
@@ -99,7 +116,7 @@ class InfoFormMixin(forms.Form):
                 )
             ).order_by("custom_order", "number_mine")
         else:
-            self.fields["incl_blocks"].queryset = InclinedBlocks.objects.all()
+            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = InclinedBlocks.objects.all()
 
 
 class InfoProjectFormMixin(InfoFormMixin):
@@ -125,7 +142,7 @@ class EquipmentForm(InfoFormMixin):
         # Добавляем "Все шахты" и реальные объекты
         all_equipment_option = Equipment.objects.filter(title="Все оборудование").first()
         if all_equipment_option:
-            self.fields["equipment"].queryset = Equipment.objects.annotate(
+            cast(forms.ModelChoiceField, self.fields["equipment"]).queryset = Equipment.objects.annotate(
                 custom_order=Case(
                     When(id=all_equipment_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
                     default=Value(1),  # Все остальные получают порядок 1
@@ -133,7 +150,7 @@ class EquipmentForm(InfoFormMixin):
                 )
             ).order_by("custom_order", "title")
         else:
-            self.fields["equipment"].queryset = Equipment.objects.all()
+            cast(forms.ModelChoiceField, self.fields["equipment"]).queryset = Equipment.objects.all()
 
 
 class CableForm(InfoFormMixin):
@@ -146,7 +163,7 @@ class CableForm(InfoFormMixin):
         # Добавляем "Все шахты" и реальные объекты
         all_cable_option = Cable.objects.filter(title="Все кабели").first()
         if all_cable_option:
-            self.fields["cable"].queryset = Cable.objects.annotate(
+            cast(forms.ModelChoiceField, self.fields["cable"]).queryset = Cable.objects.annotate(
                 custom_order=Case(
                     When(id=all_cable_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
                     default=Value(1),  # Все остальные получают порядок 1
@@ -154,7 +171,7 @@ class CableForm(InfoFormMixin):
                 )
             ).order_by("custom_order", "title")
         else:
-            self.fields["cable"].queryset = Cable.objects.all()
+            cast(forms.ModelChoiceField, self.fields["cable"]).queryset = Cable.objects.all()
 
 
 class BoxForm(InfoFormMixin):
@@ -176,11 +193,13 @@ class BeaconForm(InfoFormMixin, forms.Form):
             del self.fields["subsystems"]
 
     def clean(self):
-        cleaned_data = super(InfoFormMixin, self).clean()
+        cleaned_data = super(InfoFormMixin, self).clean() or {}
 
         number_mines = cleaned_data.get("number_mines")
         incl_blocks = cleaned_data.get("incl_blocks")
 
+        if number_mines is None or incl_blocks is None:
+            return cleaned_data
         number_mines = number_mines.title
         incl_blocks = incl_blocks.title
 
@@ -205,7 +224,7 @@ class VisualForm(forms.ModelForm):
         fields = ("number_mine", "equipment", "cable")
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         number_mine = cleaned_data.get("number_mine")
         equipment = cleaned_data.get("equipment")
         cable = cleaned_data.get("cable")
@@ -221,12 +240,16 @@ class VisualForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["equipment"].queryset = Equipment.objects.exclude(title="Все оборудование")
-        self.fields["cable"].queryset = Cable.objects.exclude(title="Все кабели")
-        self.fields["number_mine"].empty_label = "Выберите шахту"
-        self.fields["equipment"].empty_label = "Выберите оборудование"
-        self.fields["cable"].empty_label = "Выберите кабель"
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["equipment"]).queryset = Equipment.objects.exclude(
+            title="Все оборудование"
+        )
+        cast(forms.ModelChoiceField, self.fields["cable"]).queryset = Cable.objects.exclude(title="Все кабели")
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).empty_label = "Выберите шахту"
+        cast(forms.ModelChoiceField, self.fields["equipment"]).empty_label = "Выберите оборудование"
+        cast(forms.ModelChoiceField, self.fields["cable"]).empty_label = "Выберите кабель"
 
 
 class ContactForm(forms.Form):
@@ -267,7 +290,7 @@ class QuantityEquipmentCableForm(forms.Form):
     )
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         equipment = cleaned_data.get("equipment")
         cable = cleaned_data.get("cable")
 
@@ -301,14 +324,16 @@ class EquipmentCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["subsystem"].queryset = Subsystem.objects.exclude(title="Все подсистемы")
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).queryset = Subsystem.objects.exclude(
+            title="Все подсистемы"
+        )
 
-        for field_name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field, forms.ModelChoiceField):
                 field.empty_label = "Выберите значение"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         subsystem = cleaned_data.get("subsystem")
 
         if subsystem is None:
@@ -375,16 +400,20 @@ class BeaconCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        # self.fields['tunnel'].queryset = Tunnel.objects.exclude(title="Все туннели")
-        self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.exclude(title="Все уклонные блоки")
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        # cast(forms.ModelChoiceField, self.fields['tunnel']).queryset = Tunnel.objects.exclude(title="Все туннели")
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.exclude(
+            title="Все уклонные блоки"
+        )
 
-        for field_name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field, forms.ModelChoiceField):
                 field.empty_label = "Выберите значение"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
 
         number_mine = cleaned_data.get("number_mine")
         tunnel = cleaned_data.get("tunnel")
@@ -449,16 +478,20 @@ class PointPhoneCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.exclude(title="Все уклонные блоки")
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.exclude(
+            title="Все уклонные блоки"
+        )
         self.fields["device_type"].initial = "Эльтон-Ex231"
 
-        for field_name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field, forms.ModelChoiceField):
                 field.empty_label = "Выберите значение"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         number_mine = cleaned_data.get("number_mine")
         tunnel = cleaned_data.get("tunnel")
         inclined_blocks = cleaned_data.get("inclined_blocks")
@@ -483,7 +516,7 @@ class PointPhoneCreateForm(forms.ModelForm):
                 if not item.isdigit():
                     self.add_error("serial_number", "Заводской номер должен быть числом")
 
-        for item in subscriber_number:
+        for item in subscriber_number or "":
             if not item.isdigit():
                 self.add_error("subscriber_number", "Абонентский номер должен содержать только цифры")
 
@@ -542,16 +575,22 @@ class BranchesBoxCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.exclude(title="Все уклонные блоки")
-        self.fields["subsystem"].queryset = Subsystem.objects.exclude(title="Все подсистемы")
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.exclude(
+            title="Все уклонные блоки"
+        )
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).queryset = Subsystem.objects.exclude(
+            title="Все подсистемы"
+        )
 
-        for field_name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field, forms.ModelChoiceField):
                 field.empty_label = "Выберите значение"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         # number_mine = cleaned_data.get('number_mine')
         tunnel = cleaned_data.get("tunnel")
         inclined_blocks = cleaned_data.get("inclined_blocks")
@@ -584,7 +623,7 @@ class BranchesBoxCreateForm(forms.ModelForm):
             if tunnel.inclined_blocks != inclined_blocks and inclined_blocks is not None:
                 self.add_error("inclined_blocks", "Укажите уклонный блок верно")
 
-        if inclined_blocks and boolean_block is False:
+        if inclined_blocks and boolean_block is False and tunnel is not None and tunnel.inclined_blocks is not None:
             self.add_error(
                 "boolean_block", f"Установите галочку, т.к. уклонный блок " f"{tunnel.inclined_blocks.title} выбран"
             )
@@ -607,24 +646,29 @@ class CableMagazineCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.exclude(title="Все уклонные блоки")
-        self.fields["subsystem"].queryset = Subsystem.objects.exclude(title="Все подсистемы")
-        # self.fields['cable_bool'].queryset = CableMagazine.objects.select_related(
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.exclude(
+            title="Все уклонные блоки"
+        )
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).queryset = Subsystem.objects.exclude(
+            title="Все подсистемы"
+        )
+        # cast(forms.ModelChoiceField, self.fields['cable_bool']).queryset = CableMagazine.objects.select_related(
         #         'cable_bool__cable_magazine').all()
 
-        self.fields["cable"].empty_label = "Выберите кабель"
-        self.fields["subsystem"].empty_label = "Выберите подсистему"
-        self.fields["number_mine"].empty_label = "Выберите шахту"
-        self.fields["inclined_blocks"].empty_label = "Выберите уклонный блок"
-        self.fields["track_from"].empty_label = "Выберите начало трассы"
-        self.fields["track_to"].empty_label = "Выберите окончание трассы"
-        # self.fields["track_to_phone"].empty_label = "Выберите точку телефонии"
-        self.fields["unit"].empty_label = "Выберите единицу измерения"
-        # self.fields['cable_bool'].empty_label = "Выберите значение после фиксирования выполнения в отчете"
+        cast(forms.ModelChoiceField, self.fields["cable"]).empty_label = "Выберите кабель"
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).empty_label = "Выберите подсистему"
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).empty_label = "Выберите шахту"
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).empty_label = "Выберите уклонный блок"
+        cast(forms.ModelChoiceField, self.fields["track_from"]).empty_label = "Выберите начало трассы"
+        cast(forms.ModelChoiceField, self.fields["track_to"]).empty_label = "Выберите окончание трассы"
+        # cast(forms.ModelChoiceField, self.fields["track_to_phone"]).empty_label = "Выберите точку телефонии"
+        cast(forms.ModelChoiceField, self.fields["unit"]).empty_label = "Выберите единицу измерения"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         track_from = cleaned_data.get("track_from")
         track_to = cleaned_data.get("track_to")
         # track_to_phone = cleaned_data.get("track_to_phone")
@@ -672,11 +716,13 @@ class ViolationsCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["number_mine"].empty_label = "Выберите шахту"
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).empty_label = "Выберите шахту"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         number_act = cleaned_data.get("number_act")
         date_act = cleaned_data.get("date_act")
         issued_by_act = cleaned_data.get("issued_by_act")
@@ -702,17 +748,23 @@ class VisualCreateNewForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["number_mine"].empty_label = "Выберите шахту"
-        self.fields["subsystem"].queryset = Subsystem.objects.exclude(title="Все подсистемы")
-        self.fields["subsystem"].empty_label = "Выберите подсистему"
-        self.fields["equipment"].queryset = Equipment.objects.exclude(title="Все оборудование")
-        self.fields["equipment"].empty_label = "Выберите оборудование"
-        self.fields["cable"].queryset = Cable.objects.exclude(title="Все кабели")
-        self.fields["cable"].empty_label = "Выберите кабель"
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).empty_label = "Выберите шахту"
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).queryset = Subsystem.objects.exclude(
+            title="Все подсистемы"
+        )
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).empty_label = "Выберите подсистему"
+        cast(forms.ModelChoiceField, self.fields["equipment"]).queryset = Equipment.objects.exclude(
+            title="Все оборудование"
+        )
+        cast(forms.ModelChoiceField, self.fields["equipment"]).empty_label = "Выберите оборудование"
+        cast(forms.ModelChoiceField, self.fields["cable"]).queryset = Cable.objects.exclude(title="Все кабели")
+        cast(forms.ModelChoiceField, self.fields["cable"]).empty_label = "Выберите кабель"
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         number_mine = cleaned_data.get("number_mine")
         subsystem = cleaned_data.get("subsystem")
         equipment = cleaned_data.get("equipment")
@@ -734,7 +786,6 @@ class VisualCreateNewForm(forms.ModelForm):
 
 
 class CreateEquipmentInstallationForm(forms.ModelForm):
-
     inclined_blocks = CustomModelChoiceField(
         queryset=InclinedBlocks.objects.none(),  # Укажите правильный queryset
         to_field_name="title",  # Указываем, что значение для отправки — это `title`
@@ -794,23 +845,31 @@ class CreateEquipmentInstallationForm(forms.ModelForm):
 
         # Динамически устанавливаем queryset для поля inclined_blocks
         if self.instance and self.instance.number_mine:
-            self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.filter(
+            cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.filter(
                 number_mine=self.instance.number_mine
             )
         else:
-            self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.all()
+            cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.all()
 
-        self.fields["point_phone"].empty_label = "Ничего не выбрано"
-        self.fields["branches_box"].empty_label = "Ничего не выбрано"
-        self.fields["title"].empty_label = "Данное поле обязательно всегда"
-        self.fields["title"].queryset = Equipment.objects.exclude(title="Все оборудование")
-        self.fields["subsystem"].empty_label = "Ничего не выбрано"
-        self.fields["subsystem"].queryset = Subsystem.objects.exclude(title="Все подсистемы")
-        self.fields["number_mine"].empty_label = "Ничего не выбрано"
-        self.fields["number_mine"].queryset = NumberMine.objects.exclude(title="Все шахты")
-        self.fields["tunnel"].empty_label = "Ничего не выбрано"
-        self.fields["inclined_blocks"].empty_label = "Ничего не выбрано"
-        self.fields["inclined_blocks"].queryset = InclinedBlocks.objects.exclude(title="Все уклонные блоки")
+        cast(forms.ModelChoiceField, self.fields["point_phone"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["branches_box"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["title"]).empty_label = "Данное поле обязательно всегда"
+        cast(forms.ModelChoiceField, self.fields["title"]).queryset = Equipment.objects.exclude(
+            title="Все оборудование"
+        )
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["subsystem"]).queryset = Subsystem.objects.exclude(
+            title="Все подсистемы"
+        )
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["number_mine"]).queryset = NumberMine.objects.exclude(
+            title="Все шахты"
+        )
+        cast(forms.ModelChoiceField, self.fields["tunnel"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).empty_label = "Ничего не выбрано"
+        cast(forms.ModelChoiceField, self.fields["inclined_blocks"]).queryset = InclinedBlocks.objects.exclude(
+            title="Все уклонные блоки"
+        )
 
         self.helper = FormHelper()
         self.helper.form_method = "post"
@@ -835,7 +894,7 @@ class CreateEquipmentInstallationForm(forms.ModelForm):
         )
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         point_phone = cleaned_data.get("point_phone")
         branches_box = cleaned_data.get("branches_box")
         title = cleaned_data.get("title")
@@ -947,17 +1006,19 @@ class CreateExecutionForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["equipment_install"].empty_label = "Выберите оборудование"
-        self.fields["cable_magazine"].empty_label = "Выберите кабель"
+        cast(forms.ModelChoiceField, self.fields["equipment_install"]).empty_label = "Выберите оборудование"
+        cast(forms.ModelChoiceField, self.fields["cable_magazine"]).empty_label = "Выберите кабель"
 
         if self.instance and self.instance.date_start:
+            self.initial = dict(self.initial)
             self.initial["date_start"] = self.instance.date_start.strftime("%d.%m.%Y")
 
         if self.instance and self.instance.date_end:
+            self.initial = dict(self.initial)
             self.initial["date_end"] = self.instance.date_end.strftime("%d.%m.%Y")
 
     def clean(self):
-        cleaned_data = super().clean()
+        cleaned_data = super().clean() or {}
         date_start = cleaned_data.get("date_start")
         date_end = cleaned_data.get("date_end")
 
@@ -986,57 +1047,41 @@ class CreateDateUpdateForm(forms.ModelForm):
 
 #  Временное решение пока заполняется БД
 class PercentManualForm(forms.Form):
-    number_mines = forms.ModelChoiceField(
-            queryset=NumberMine.objects.all(),
-            label="Шахта",
-            required=False
-    )
+    number_mines = forms.ModelChoiceField(queryset=NumberMine.objects.all(), label="Шахта", required=False)
 
-    surface = forms.ModelChoiceField(
-            queryset=Surface.objects.all(),
-            label="Поверхность",
-            required=False
-    )
+    surface = forms.ModelChoiceField(queryset=Surface.objects.all(), label="Поверхность", required=False)
 
-    inclined_blocks = forms.ChoiceField(
-            choices=[],
-            label="Уклонный блок",
-            required=False
-    )
+    inclined_blocks = forms.ChoiceField(choices=[], label="Уклонный блок", required=False)
 
-    subsystems = forms.ModelChoiceField(
-            queryset=Subsystem.objects.all(),
-            label="Подсистема",
-            required=False
-    )
+    subsystems = forms.ModelChoiceField(queryset=Subsystem.objects.all(), label="Подсистема", required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Динамические choices для уклонных блоков
-        self.fields['inclined_blocks'].choices = [
-                ('', 'Все уклонные блоки'),
-                ('Отсутствует', 'Отсутствует'),
-                *[(b.title, b.title) for b in InclinedBlocks.objects.all()]
+        cast(forms.ChoiceField, self.fields["inclined_blocks"]).choices = [
+            ("", "Все уклонные блоки"),
+            ("Отсутствует", "Отсутствует"),
+            *[(b.title, b.title) for b in InclinedBlocks.objects.all()],
         ]
 
         # Обновляем queryset поверхностей если шахта выбрана
-        if 'number_mines' in self.data:
+        if "number_mines" in self.data:
             try:
-                mine_id = int(self.data.get('number_mines'))
-                self.fields['surface'].queryset = Surface.objects.filter(mine_id=mine_id)
+                mine_id = int(self.data["number_mines"])
+                cast(forms.ModelChoiceField, self.fields["surface"]).queryset = Surface.objects.filter(mine_id=mine_id)
             except (ValueError, TypeError):
                 pass
 
     def clean(self):
-        cleaned_data = super().clean()
-        mine = cleaned_data.get('number_mines')
-        surface = cleaned_data.get('surface')
-        inclined_block = cleaned_data.get('inclined_blocks')
+        cleaned_data = super().clean() or {}
+        mine = cleaned_data.get("number_mines")
+        surface = cleaned_data.get("surface")
+        inclined_block = cleaned_data.get("inclined_blocks")
 
         # Если выбрана поверхность - автоматически подставляем шахту
         if surface:
-            cleaned_data['number_mines'] = surface.mine
+            cleaned_data["number_mines"] = surface.mine
 
         # if mine:
         #     cleaned_data['inclined_block'] = inclined_block.number_mine
@@ -1051,5 +1096,3 @@ class PercentManualForm(forms.Form):
             self.add_error("inclined_block", "Для поверхности нельзя выбирать уклонный блок")
 
         return cleaned_data
-
-

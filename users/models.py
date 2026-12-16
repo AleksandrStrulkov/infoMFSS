@@ -2,18 +2,28 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from typing import TYPE_CHECKING, TypedDict
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 
-NULLABLE = {"null": True, "blank": True}
+
+class NullableOptions(TypedDict):
+    blank: bool
+    null: bool
+
+
+NULLABLE: NullableOptions = {"null": True, "blank": True}
 
 logger = logging.getLogger(__name__)
 
 
 class User(AbstractUser):
+    if TYPE_CHECKING:
+        id: int
+
     username = None
 
     last_name = models.CharField(
@@ -55,6 +65,10 @@ class User(AbstractUser):
 
 
 class Invitation(models.Model):
+    if TYPE_CHECKING:
+        id: int
+        registered_user_id: int | None
+
     token = models.CharField(max_length=64, unique=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_invitations"
@@ -88,6 +102,9 @@ class Invitation(models.Model):
 
 
 class AllowedPerson(models.Model):
+    if TYPE_CHECKING:
+        id: int
+
     last_name = models.CharField(
         max_length=50,
         verbose_name="Фамилия",
@@ -121,6 +138,9 @@ class AllowedPerson(models.Model):
 
 
 class SMSDevice(models.Model):
+    if TYPE_CHECKING:
+        id: int
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     code = models.CharField(max_length=6)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -3,13 +3,27 @@ from typing import Any, Dict, Type
 
 from django.core.management.base import BaseCommand
 from django.db import models, transaction
+
 # from datetime import datetime
 from django.utils import timezone
 
-from infoMFSS.models import (Beacon, BranchesBox, Cable, CableMagazine,
-                             DateUpdate, Equipment, EquipmentInstallation,
-                             Execution, InclinedBlocks, NumberMine, PointPhone,
-                             Subsystem, Tunnel, Unit, Violations)
+from infoMFSS.models import (
+    Beacon,
+    BranchesBox,
+    Cable,
+    CableMagazine,
+    DateUpdate,
+    Equipment,
+    EquipmentInstallation,
+    Execution,
+    InclinedBlocks,
+    NumberMine,
+    PointPhone,
+    Subsystem,
+    Tunnel,
+    Unit,
+    Violations,
+)
 
 
 def get_nested_attr(obj: Any, attr_path: str) -> Any:
@@ -98,7 +112,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'InclinedBlocks'
     def create_blocks(self):
-
         blocks_list = [
             {
                 "title": "3Т-9",
@@ -203,7 +216,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'Subsystem'
     def create_subsystems(self):
-
         subsystems_list = [
             {"title": "АТС", "description": "Подсистема шахтной связи", "slug": "ats"},
             {"title": "ППИТ", "description": "Подсистема позиционирования и передачи данных", "slug": "ppit"},
@@ -236,7 +248,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'Tunnel'
     def create_tunnels(self):
-
         tunnels_list = [
             {
                 "title": "СОШ-1эт.",
@@ -772,7 +783,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'Equipment'
     def create_equipments(self):
-
         equipment_list = [
             {
                 "title": "Телефон",
@@ -969,7 +979,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'PointPhone'
     def create_points_phone(self):
-
         points_list = [
             {
                 "title": "Т#1-41",
@@ -1043,7 +1052,6 @@ class Command(BaseCommand):
 
     # Создание начальных объектов в таблице 'BranchesBox'
     def create_branches_box(self):
-
         branches_box_list = [
             {
                 "title": "1ССП32",

@@ -1,4 +1,3 @@
-from infoMFSS.admin_mixins import ExcelImportMixin
 import logging
 
 from django.contrib import admin, messages
@@ -9,10 +8,28 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path, reverse
 
-from infoMFSS.models import (Beacon, BranchesBox, Cable, CableMagazine,
-                             DateUpdate, Equipment, EquipmentInstallation,
-                             Execution, InclinedBlocks, NumberMine, PointPhone,
-                             Subsystem, Tunnel, Unit, Violations, Visual, DailyNumbersMine, ManualPercentage, Surface)
+from infoMFSS.admin_mixins import ExcelImportMixin
+from infoMFSS.models import (
+    Beacon,
+    BranchesBox,
+    Cable,
+    CableMagazine,
+    DailyNumbersMine,
+    DateUpdate,
+    Equipment,
+    EquipmentInstallation,
+    Execution,
+    InclinedBlocks,
+    ManualPercentage,
+    NumberMine,
+    PointPhone,
+    Subsystem,
+    Surface,
+    Tunnel,
+    Unit,
+    Violations,
+    Visual,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,15 +37,16 @@ logger = logging.getLogger(__name__)
 try:
     from infoMFSS.admin_import import (
         import_beacons_from_excel,
-        import_tunnels_from_excel,
-        import_equipment_from_excel,
-        import_pointphones_from_excel,
         import_branchesbox_from_excel,
-        import_equipmentinstallation_from_excel,
         import_cablemagazine_from_excel,
+        import_equipment_from_excel,
+        import_equipmentinstallation_from_excel,
         import_execution_from_excel,
+        import_pointphones_from_excel,
+        import_tunnels_from_excel,
         import_violations_from_excel,
     )
+
     OPENPYXL_AVAILABLE = True
 except ImportError:
     OPENPYXL_AVAILABLE = False
@@ -46,7 +64,6 @@ except ImportError:
 
 
 class MyAdminSite(AdminSite):
-
     def get_app_list(self, request, app_label=None):
         """
         Return a sorted list of all the installed apps that have been
@@ -224,7 +241,11 @@ class BeaconAdmin(admin.ModelAdmin):
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
-            path('import-excel/', self.admin_site.admin_view(self.import_excel_view), name='infoMFSS_beacon_import_excel'),
+            path(
+                "import-excel/",
+                self.admin_site.admin_view(self.import_excel_view),
+                name="infoMFSS_beacon_import_excel",
+            ),
         ]
         return custom_urls + urls
 
@@ -232,49 +253,41 @@ class BeaconAdmin(admin.ModelAdmin):
         """
         Представление для импорта биконов из Excel файла
         """
-        if not OPENPYXL_AVAILABLE:
+        if not OPENPYXL_AVAILABLE or import_beacons_from_excel is None:
             self.message_user(
                 request,
                 "Модуль openpyxl не установлен. Установите его командой: pip install openpyxl",
-                level=messages.ERROR
+                level=messages.ERROR,
             )
-            return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+            return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
-        if request.method == 'POST':
-            excel_file = request.FILES.get('excel_file')
+        if request.method == "POST":
+            excel_file = request.FILES.get("excel_file")
             if not excel_file:
                 self.message_user(request, "Файл не выбран", level=messages.ERROR)
-                return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+                return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
             # Проверяем расширение файла
-            if not excel_file.name.endswith(('.xlsx', '.xls')):
+            if not excel_file.name.endswith((".xlsx", ".xls")):
                 self.message_user(request, "Поддерживаются только файлы Excel (.xlsx, .xls)", level=messages.ERROR)
-                return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+                return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
             # Проверяем размер файла (максимум 50 MB)
             if excel_file.size > 50 * 1024 * 1024:
                 self.message_user(request, "Размер файла превышает 50 MB", level=messages.ERROR)
-                return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+                return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
             try:
                 # Импортируем данные
                 success_count, error_count, errors_list = import_beacons_from_excel(excel_file)
             except Exception as e:
                 logger.error(f"Ошибка при импорте Excel файла: {str(e)}", exc_info=True)
-                self.message_user(
-                    request,
-                    f"Произошла ошибка при импорте файла: {str(e)}",
-                    level=messages.ERROR
-                )
-                return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+                self.message_user(request, f"Произошла ошибка при импорте файла: {str(e)}", level=messages.ERROR)
+                return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
             # Формируем сообщения
             if success_count > 0:
-                self.message_user(
-                    request,
-                    f"Успешно импортировано биконов: {success_count}",
-                    level=messages.SUCCESS
-                )
+                self.message_user(request, f"Успешно импортировано биконов: {success_count}", level=messages.SUCCESS)
 
             if error_count > 0:
                 error_msg = f"Ошибок при импорте: {error_count}"
@@ -290,20 +303,20 @@ class BeaconAdmin(admin.ModelAdmin):
                     error_msg += " Проверьте формат файла и наличие данных."
                 self.message_user(request, error_msg, level=messages.ERROR)
 
-            return HttpResponseRedirect(reverse('admin:infoMFSS_beacon_changelist'))
+            return HttpResponseRedirect(reverse("admin:infoMFSS_beacon_changelist"))
 
         # GET запрос - показываем форму загрузки
         context = {
             **self.admin_site.each_context(request),
-            'title': 'Импорт биконов из Excel',
-            'opts': self.model._meta,
-            'has_view_permission': self.has_view_permission(request, None),
+            "title": "Импорт биконов из Excel",
+            "opts": self.model._meta,
+            "has_view_permission": self.has_view_permission(request, None),
         }
-        return render(request, 'admin/infoMFSS/beacon/import_excel.html', context)
+        return render(request, "admin/infoMFSS/beacon/import_excel.html", context)
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
-        extra_context['show_import_button'] = True
+        extra_context["show_import_button"] = True
         return super().changelist_view(request, extra_context)
 
 
@@ -420,8 +433,14 @@ class DailyNumbersMineMineAdmin(admin.ModelAdmin):
         "nsh3",
         "total",
     )
-    readonly_fields = ('date',)
-    search_fields = ("date", "nsh1", "nsh2", "nsh3", "total",)
+    readonly_fields = ("date",)
+    search_fields = (
+        "date",
+        "nsh1",
+        "nsh2",
+        "nsh3",
+        "total",
+    )
 
     list_filter = ("date",)
 
@@ -436,7 +455,14 @@ class ManualPercentageAdmin(admin.ModelAdmin):
         "percent",
         "date",
     )
-    search_fields = ("mine", "surface", "inclined_block", "subsystem", "percent", "date",)
+    search_fields = (
+        "mine",
+        "surface",
+        "inclined_block",
+        "subsystem",
+        "percent",
+        "date",
+    )
     list_filter = ("date",)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):

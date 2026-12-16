@@ -35,7 +35,7 @@ def test_subsystem_str(subsystem):
 @pytest.mark.django_db
 def test_inclined_block_str(inclined_blocks):
     # inclined_block = inclined_blocks_factory()
-    assert str(inclined_blocks) == inclined_blocks.title
+    assert str(inclined_blocks) == f"{inclined_blocks.title} (НШ-{inclined_blocks.number_mine.title[-1]})"
     assert inclined_blocks.number_mine is not None  # Проверяем, что шахта связана
 
 
@@ -53,7 +53,7 @@ def test_equipment_str(equipment):
 
 @pytest.mark.django_db
 def test_cable_str(cable):
-    assert str(cable) == f"{cable.title}-{cable.device_type}"
+    assert str(cable) == cable.title
 
 
 @pytest.mark.django_db
