@@ -1,8 +1,10 @@
+import { restoreSvgLabels } from '../src/utils/restoreSvgLabels.js'
 import './dom_shims.mjs'
 
 const { default: mermaid } = await import('mermaid')
 const { jsonToMermaid } = await import('../src/utils/jsonToMermaid.js')
 const { postProcessMermaidSvg } = await import('../src/utils/postProcessDiagram.js')
+const { sanitizeSvg } = await import('../src/utils/sanitizeSvg.js')
 
 import fs from 'fs'
 
@@ -12,7 +14,7 @@ const PAD = Number(process.env.PAD || 12)
 
 mermaid.initialize({
   startOnLoad: false,
-  securityLevel: 'loose',
+  securityLevel: 'strict',
   htmlLabels: false,
   flowchart: {
     useMaxWidth: false,
@@ -37,13 +39,13 @@ const findings = []
 let lastOut = ''
 
 for (const schemaPath of schemaFiles) {
-  for (const dir of ['TB', 'LR']) {
+  for (const dir of ['TD', 'LR']) {
   const schema = JSON.parse(fs.readFileSync(`src/data/schemas/${schemaPath}`, 'utf8'))
   const { code, shapes } = jsonToMermaid(schema, dir)
   console.log(`\n=== schema: ${schemaPath} (${dir}) ===`)
   console.log('пунктирные связи остались?', /-\.->/.test(code))
   const { svg } = await mermaid.render(`pp-${dir}-${schemaPath.replace(/\W+/g, '_')}`, code)
-  const out = postProcessMermaidSvg(svg, { shapes })
+  const out = sanitizeSvg(postProcessMermaidSvg(restoreSvgLabels(svg), { shapes }))
   lastOut = out
 
   const doc = new DOMParser().parseFromString(out, 'image/svg+xml')
@@ -161,5 +163,5 @@ for (const schemaPath of schemaFiles) {
 }
 
 console.log('PROBLEMS:', findings.length ? findings.join('\n') : 'none')
-fs.writeFileSync('scripts/pp_output_check.svg', lastOut, 'utf8')
-console.log('svg saved: scripts/pp_output_check.svg, bytes:', lastOut.length)
+if (process.env.WRITE_SVG === '1') fs.writeFileSync('scripts/pp_output_check.svg', lastOut, 'utf8')
+if (findings.length) process.exitCode = 1

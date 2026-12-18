@@ -16,13 +16,16 @@ const ZONE_FILLS = [
   '#c5cae952',
 ]
 
-let safeIdCounter = 0
-
 function escapeLabel(value) {
-  return String(value)
-    .replace(/"/g, '#quot;')
-    .replace(/[\r\n]+/g, ' ')
-    .trim()
+  // Mermaid numeric entities keep every metacharacter inert, including entity
+  // prefixes, directives, pipes and HTML. Only our own <br/> below is markup.
+  const text = String(value).replace(/[\r\n]+/g, ' ').trim()
+  // Preserve whitespace across Mermaid's entity-expanded wrapping without
+  // changing ordinary legacy labels' layout/measurement.
+  const encodeWhitespace = /["<>#&%|{}\[\]\\`]/u.test(text)
+  return [...text]
+    .map((character) => /["<>#&%|{}\[\]\\`]/u.test(character) || (encodeWhitespace && /[ \t]/u.test(character)) ? `#${character.codePointAt(0)};` : character)
+    .join('')
 }
 
 // Класс узла определяется строго по префиксам/именам элементов
@@ -51,20 +54,20 @@ function detectNodeMeta(name) {
 // и одинаковыми: "ТШМ №87" -> "ТШМ<br/>№87"
 function muftaLabel(label) {
   const m = /^(тшм|муфта)\s*(.+)$/i.exec(label)
-  if (!m) return label
+  if (!m) return escapeLabel(label)
   let rest = m[2]
   if (!rest.startsWith('№')) rest = `№${rest}`
-  return `${m[1]}<br/>${rest}`
+  return `${escapeLabel(m[1])}<br/>${escapeLabel(rest)}`
 }
 
 function nodeDefinition(id, name, meta) {
-  let label = escapeLabel(name)
-  if (meta.className === 'mufta') label = muftaLabel(label)
+  const label = meta.className === 'mufta' ? muftaLabel(String(name).trim()) : escapeLabel(name)
   if (meta.shape === 'circle') return `${id}(("${label}")):::${meta.className}`
   return `${id}["${label}"]:::${meta.className}`
 }
 
 function makeIdRegistry() {
+  let safeIdCounter = 0
   const idByName = new Map()
   const metaById = new Map()
 
@@ -152,12 +155,18 @@ export function jsonToMermaid(schema, direction = 'TD') {
   }
   const hasLocations = !!locations && typeof locations === 'object' && Object.keys(locations).length > 0
 
+  const emittedDefinitions = new Set()
+  const defineNode = (id, name) => {
+    if (emittedDefinitions.has(id)) return id
+    emittedDefinitions.add(id)
+    return nodeDefinition(id, name, metaById.get(id))
+  }
   const emittedAtRoot = new Set()
   const emitRootNode = (name) => {
     const id = getNodeId(name)
     if (emittedAtRoot.has(id)) return
     emittedAtRoot.add(id)
-    lines.push(`  ${nodeDefinition(id, name, metaById.get(id))}`)
+    lines.push(`  ${defineNode(id, name)}`)
   }
 
   const subgraphNodeIds = new Set()
@@ -194,7 +203,7 @@ export function jsonToMermaid(schema, direction = 'TD') {
           uniqueDevices.forEach(({ id }) => subgraphNodeIds.add(id))
           lines.push(`  subgraph ${locId}["${escapeLabel(locName)}"]`)
           for (const { id, name } of uniqueDevices) {
-            lines.push(`    ${nodeDefinition(id, name, metaById.get(id))}`)
+            lines.push(`    ${defineNode(id, name)}`)
           }
           lines.push('  end')
           // Пастельный полупрозрачный фон группы — свой цвет у каждой локации

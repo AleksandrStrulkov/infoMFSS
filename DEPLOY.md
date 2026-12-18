@@ -1,5 +1,30 @@
 # Инструкция по деплою
 
+## SPEC-08: схемы электроснабжения в БД
+
+Приоритет для локальной разработки: все Django-команды, миграции, pytest и gate выполнять в Docker с override, а не по устаревшим примерам запуска Python на хосте ниже:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local.yml exec -T web poetry run gate
+```
+
+Перед релизом сделать штатную резервную копию PostgreSQL и проверить восстановление. Новая модель `PowerCircuitSchema` хранит проверенный документ в `JSONField`; новая миграция обязательна. Порядок релиза:
+
+1. В подготовленной Node-среде из `frontend/`: `npm ci`, `npm run build`, `npm run smoke` и целевые frontend/security проверки. Node не требуется для обслуживания production.
+2. Собрать/обновить backend-образ с готовыми `static/power-circuit/` и закрытыми legacy JSON.
+3. В согласованной БД применить миграции: `docker compose exec -T web python manage.py migrate`; проверить `showmigrations` и `makemigrations --check --dry-run`.
+4. Выполнить `docker compose exec -T web python manage.py collectstatic --noinput`, перезапустить web при необходимости и проверить страницу под обычным пользователем и активным superuser.
+
+Для локального окружения во всех командах пункта 3–4 использовать `docker compose -f docker-compose.yml -f docker-compose.local.yml exec -T web ...`. Override использует существующий том БД, не отдельную тестовую копию; не применять миграции к production-данным ради локальной проверки и не выполнять `down -v`.
+
+- Все читатели `/power-circuit/` и API должны войти в систему. Загрузка доступна **только активному `is_superuser`**, не `is_staff` и не пользователю с правами на оборудование.
+- POST `/power-circuit/schemas/upload/`: session auth, штатный CSRF; `.json` до 2 MiB и установленные SPEC-08 лимиты графа. Имя берётся из файла, шахта — из JSON. Сохранение только созданием; конфликт имени внутри шахты в БД → 409, существующая схема не заменяется.
+- Общий каталог объединяет legacy-файлы и `db/<pk>`; GET `/power-circuit/schemas/db/<pk>/` читает из БД. Файловые идентификаторы и защищённое чтение сохраняются. Отсутствие legacy-каталога не скрывает DB-схемы.
+- Загрузки **не** записываются в media/static/исходный каталог и не импортируются в `EquipmentInstallation`/`CableMagazine`. Payload не редактируется через admin. В admin `PowerCircuitSchema` активный superuser со штатным `is_staff` видит метаданные, дату/uploader и readonly-карточку без JSON, а кнопка «Загрузить JSON» ведёт на именованный `admin:infoMFSS_powercircuitschema_upload`. File-only форма использует те же лимиты и create-only сервис; штатный CSRF обязателен. Staff/model permissions недостаточны. Add/change/delete и bulk delete запрещены, duplicate/invalid показываются как ошибки HTML-формы (200), успешная загрузка перенаправляет в карточку (302); контракт API 201/409 не изменён. Расширение admin не требует новой миграции сверх 0084.
+- `POWERCIRCUITSCHEMASDIR` по-прежнему задаёт закрытый legacy-каталог, доступный только web. Не монтировать его в Nginx и не включать JSON в публичные JS/CSS/maps/static.
+- DB-схемы входят в штатный backup/restore БД. Отдельный writable volume не нужен. После релиза новые загрузки не требуют build/collectstatic.
+- При ошибке последующего просмотра после успешного POST схема уже сохранена: повторять чтение, а не POST. Статический smoke не подтверждает работу в браузере.
+
 ## Настройка базы данных для разных окружений
 
 ### Локальная разработка (Windows)

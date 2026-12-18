@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 from typing import cast
 
@@ -6,7 +8,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMix
 from django.core.mail import send_mail
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, FormView, ListView, TemplateView, UpdateView
 
 from infoMFSS.forms import (
@@ -43,13 +45,17 @@ from infoMFSS.models import (
     Equipment,
     EquipmentInstallation,
     Execution,
+    InclinedBlocks,
+    NumberMine,
     PointPhone,
+    Subsystem,
     Violations,
     Visual,
 )
 from infoMFSS.services_logger import LoggingMixin, logger_context_info, logger_context_warning, logger_form_valid
 from users.models import User
 
+from .filter_urls import build_filter_url
 from .params import FilterParams
 from .services import (
     BeaconFilterService,
@@ -217,27 +223,14 @@ class EquipmentListView(LoggingMixin, LoginRequiredMixin, FormView):
         "title": "Просмотр установленного оборудования",
     }
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "subsystem": form.cleaned_data.get(
-                "subsystems",
-            ),
-            "incl_blocks": form.cleaned_data.get(
-                "incl_blocks",
-            ),
-            "equipment": form.cleaned_data.get(
-                "equipment",
-            ),
-        }
-
-        url = f"{reverse('mfss:equipment')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: EquipmentForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("subsystem", cast(Subsystem, form.cleaned_data["subsystems"]).title),
+            ("incl_blocks", cast(InclinedBlocks, form.cleaned_data["incl_blocks"]).title),
+            ("equipment", cast(Equipment, form.cleaned_data["equipment"]).title),
+        )
+        url = build_filter_url("mfss:equipment", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -293,28 +286,14 @@ class CableListView(LoggingMixin, LoginRequiredMixin, FormView):
     }
     result = 0
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "subsystem": form.cleaned_data.get(
-                "subsystems",
-            ),
-            "incl_blocks": form.cleaned_data.get(
-                "incl_blocks",
-            ),
-            "cable": form.cleaned_data.get(
-                "cable",
-            ),
-        }
-
-        url = f"{reverse('mfss:cable')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: CableForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("subsystem", cast(Subsystem, form.cleaned_data["subsystems"]).title),
+            ("incl_blocks", cast(InclinedBlocks, form.cleaned_data["incl_blocks"]).title),
+            ("cable", cast(Cable, form.cleaned_data["cable"]).title),
+        )
+        url = build_filter_url("mfss:cable", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -371,25 +350,13 @@ class BoxListView(LoggingMixin, LoginRequiredMixin, FormView):
     }
     result = 0
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "subsystem": form.cleaned_data.get(
-                "subsystems",
-            ),
-            "incl_blocks": form.cleaned_data.get(
-                "incl_blocks",
-            ),
-        }
-
-        url = f"{reverse('mfss:box')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: BoxForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("subsystem", cast(Subsystem, form.cleaned_data["subsystems"]).title),
+            ("incl_blocks", cast(InclinedBlocks, form.cleaned_data["incl_blocks"]).title),
+        )
+        url = build_filter_url("mfss:box", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -532,22 +499,12 @@ class BeaconListView(LoggingMixin, LoginRequiredMixin, FormView):
     }
     result = 0
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "incl_blocks": form.cleaned_data.get(
-                "incl_blocks",
-            ),
-        }
-
-        url = f"{reverse('mfss:beacon')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: BeaconForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("incl_blocks", cast(InclinedBlocks, form.cleaned_data["incl_blocks"]).title),
+        )
+        url = build_filter_url("mfss:beacon", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -602,24 +559,15 @@ class VisualView(LoggingMixin, LoginRequiredMixin, FormView):
         "title": "Визуализация установленного оборудования",
     }
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mine",
-            ),
-            "equipment": form.cleaned_data.get(
-                "equipment",
-            ),
-            "cable": form.cleaned_data.get(
-                "cable",
-            ),
-        }
-
-        url = f"{reverse('mfss:visual')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: VisualForm) -> HttpResponseRedirect:
+        equipment = cast(Equipment | None, form.cleaned_data["equipment"])
+        cable = cast(Cable | None, form.cleaned_data["cable"])
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mine"]).title),
+            ("equipment", equipment.title if equipment is not None else None),
+            ("cable", cable.title if cable is not None else None),
+        )
+        url = build_filter_url("mfss:visual", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -671,23 +619,12 @@ class ProjectEquipmentListView(LoggingMixin, LoginRequiredMixin, FormView):
         "title": "Общий просмотр (оборудование)",
     }
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "subsystem": form.cleaned_data.get(
-                "subsystems",
-            ),
-        }
-
-        url = f"{reverse('mfss:project_equipment')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-        logger.info(f"Форма {self.form_class} прошла валидацию")
-
+    def form_valid(self, form: ProjectEquipmentForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("subsystem", cast(Subsystem, form.cleaned_data["subsystems"]).title),
+        )
+        url = build_filter_url("mfss:project_equipment", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 
@@ -735,22 +672,12 @@ class ProjectCableListView(LoggingMixin, LoginRequiredMixin, FormView):
         "title": "Общий просмотр (кабельная продукция)",
     }
 
-    def form_valid(self, form):
-        """
-        Метод вызывается, если форма прошла валидацию.
-        """
-
-        params = {
-            "mine": form.cleaned_data.get(
-                "number_mines",
-            ),
-            "subsystem": form.cleaned_data.get(
-                "subsystems",
-            ),
-        }
-
-        url = f"{reverse('mfss:project_cable')}?{'&'.join(f'{key}={value}' for key, value in params.items())}"
-
+    def form_valid(self, form: ProjectCableForm) -> HttpResponseRedirect:
+        params = (
+            ("mine", cast(NumberMine, form.cleaned_data["number_mines"]).title),
+            ("subsystem", cast(Subsystem, form.cleaned_data["subsystems"]).title),
+        )
+        url = build_filter_url("mfss:project_cable", params)
         logger_form_valid(self)
         return HttpResponseRedirect(url)
 

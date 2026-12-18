@@ -23,6 +23,7 @@ from infoMFSS.models import (
     ManualPercentage,
     NumberMine,
     PointPhone,
+    PowerCircuitSchema,
     Subsystem,
     Surface,
     Tunnel,
@@ -30,6 +31,7 @@ from infoMFSS.models import (
     Violations,
     Visual,
 )
+from infoMFSS.power_circuit_admin import PowerCircuitSchemaAdmin
 
 logger = logging.getLogger(__name__)
 
@@ -497,6 +499,7 @@ admin.site.register(Execution, ExecutionAdmin)
 admin.site.register(DateUpdate, DateUpdateAdmin)
 admin.site.register(DailyNumbersMine, DailyNumbersMineMineAdmin)
 admin.site.register(ManualPercentage, ManualPercentageAdmin)
+admin.site.register(PowerCircuitSchema, PowerCircuitSchemaAdmin)
 admin.site.register(Surface, SurfaceAdmin)
 
 

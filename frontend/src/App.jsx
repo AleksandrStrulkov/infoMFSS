@@ -1,8 +1,6 @@
+import { renderDiagram } from './utils/renderDiagram.js'
 import { useEffect, useRef, useState, Component } from 'react'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
-import mermaid from 'mermaid'
-import { jsonToMermaid } from './utils/jsonToMermaid.js'
-import { postProcessMermaidSvg } from './utils/postProcessDiagram.js'
 import {
   exportSvgFile,
   exportPngFile,
@@ -10,56 +8,12 @@ import {
   downloadText,
 } from './utils/exportDiagram.js'
 
-const schemasBase = document.getElementById('root')?.dataset.schemasUrl || '/power-circuit/schemas/'
+import { fetchJson, groupMines, schemaUrl as buildSchemaUrl, validateUploadFile } from './utils/schemaApi.js'
 
-async function fetchJson(url, signal) {
-  const response = await fetch(url, { credentials: 'same-origin', signal, redirect: 'manual' })
-  if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 302) {
-    throw new Error('Сессия истекла. Войдите снова и обновите страницу.')
-  }
-  if (!response.ok) throw new Error(`Не удалось загрузить схему (HTTP ${response.status}).`)
-  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
-    throw new Error('Сервер вернул не JSON. Возможно, требуется повторный вход.')
-  }
-  return response.json()
-}
-
-function schemaUrl(id) {
-  const [dir, filename, ...rest] = id.split('/')
-  if (rest.length || !/^mine_[1-9][0-9]*$/.test(dir) || !filename?.endsWith('.json')) {
-    throw new Error('Некорректный идентификатор схемы.')
-  }
-  return `${schemasBase}${encodeURIComponent(dir)}/${encodeURIComponent(filename)}/`
-}
-
-function configureMermaid() {
-  // theme: 'default' и securityLevel: 'loose' — как в Mermaid Live Editor,
-  // цвета берутся из classDef (mufta/lamp/... ) в тексте диаграммы,
-  // никакие themeVariables их не перебивают
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'loose',
-    // обязательно на верхнем уровне: без этого mermaid рисует подписи
-    // foreignObject'ом, и пост-обработка (тексты кругов, надписи и т.п.)
-    // не находит <text> и не работает
-    htmlLabels: false,
-    theme: 'default',
-    flowchart: {
-      useMaxWidth: false,
-      htmlLabels: false,
-      // плавная интерполяция без ступенчатых ортогональных изломов;
-      // финальные кабели всё равно строго осевые ( rebuilt в postProcess)
-      curve: 'basis',
-      // расслоение секций: рамки subgraph растягиваются заголовками,
-      // поэтому горизонтальный зазор нужен большой, иначе кластеры наложатся
-      nodeSpacing: 120,
-      rankSpacing: 55,
-      padding: 12,
-      subGraphTitleMargin: { top: 0, bottom: 2 },
-      subGraphTitlePadding: 0,
-    },
-  })
-}
+const rootData = document.getElementById('root')?.dataset || {}
+const schemasBase = rootData.schemasUrl || rootData.catalogUrl || '/power-circuit/schemas/'
+const canUpload = rootData.canUpload === 'true'
+const schemaUrl = (id) => buildSchemaUrl(schemasBase, id)
 
 let renderCounter = 0
 
@@ -92,16 +46,6 @@ class ErrorBoundary extends Component {
   }
 }
 
-function groupMines(schemas) {
-  const folders = new Map()
-  for (const schema of schemas) {
-    const dir = schema.id.split('/')[0]
-    if (!folders.has(dir)) folders.set(dir, { dir, mine: schema.mine, files: [] })
-    folders.get(dir).files.push(schema)
-  }
-  return [...folders.values()]
-}
-
 function SchemaViewer({ schemaFile, direction, lastSvgRef }) {
   const [renderError, setRenderError] = useState(null)
   const [rendered, setRendered] = useState(null)
@@ -116,10 +60,7 @@ function SchemaViewer({ schemaFile, direction, lastSvgRef }) {
     const renderChart = async () => {
       if (!schema) return
       try {
-        configureMermaid()
-        const { code, shapes } = jsonToMermaid(schema, direction)
-        const { svg } = await mermaid.render(`schema-render-${++renderCounter}`, code)
-        const normalized = postProcessMermaidSvg(svg, { shapes })
+        const normalized = await renderDiagram(schema, direction, `schema-render-${++renderCounter}`)
         if (!cancelled) {
           setRendered({ key: renderKey, svg: normalized })
           lastSvgRef.current = { key: renderKey, svg: normalized }
@@ -170,6 +111,14 @@ function SchemaViewer({ schemaFile, direction, lastSvgRef }) {
 
 export default function App() {
   const [mineList, setMineList] = useState([])
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [uploadMessage, setUploadMessage] = useState('')
+  const [savedSchema, setSavedSchema] = useState(null)
+  const [retryRead, setRetryRead] = useState(0)
+  const uploadLock = useRef(false)
+  const fileInputRef = useRef(null)
+  const catalogController = useRef(null)
+  const uploadController = useRef(null)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -187,9 +136,9 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    catalogController.current = controller
     fetchJson(schemasBase, controller.signal)
       .then((catalog) => {
-        if (!Array.isArray(catalog.schemas)) throw new Error('Некорректный каталог схем.')
         const folders = groupMines(catalog.schemas)
         setMineList(folders)
         setActiveDir(folders[0]?.dir ?? '')
@@ -201,7 +150,11 @@ export default function App() {
       .finally(() => {
         if (!controller.signal.aborted) setCatalogLoading(false)
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      catalogController.current?.abort()
+      uploadController.current?.abort()
+    }
   }, [])
 
   useEffect(() => {
@@ -224,6 +177,7 @@ export default function App() {
       .then((data) => {
         if (data && !controller.signal.aborted && requestId === requestIdRef.current) {
           setLoadedSchema({ id: activeFileId, data })
+          setSavedSchema((saved) => saved?.id === activeFileId ? null : saved)
         }
       })
       .catch((error) => {
@@ -235,7 +189,7 @@ export default function App() {
         if (!controller.signal.aborted && requestId === requestIdRef.current) setLoading(false)
       })
     return () => controller.abort()
-  }, [activeFileId])
+  }, [activeFileId, retryRead])
   const [direction, setDirection] = useState('TD')
   const renderKey = `${activeFileId}:${direction}`
   const [theme, setTheme] = useState(() =>
@@ -246,6 +200,69 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
+
+  const openSavedSchema = async (saved) => {
+    catalogController.current?.abort()
+    const controller = new AbortController()
+    catalogController.current = controller
+    setCatalogLoading(true)
+    // Immediately invalidate old fetch/render/export before updating the catalog.
+    requestIdRef.current += 1
+    lastSvgRef.current = null
+    setLoadedSchema(null)
+    setActiveDir(saved.mine)
+    setActiveFileId('')
+    setLoadError('')
+    try {
+      const catalog = await fetchJson(schemasBase, controller.signal)
+      if (controller.signal.aborted) return
+      const groups = groupMines(catalog.schemas)
+      if (!groups.some((group) => group.files.some((file) => file.id === saved.id))) {
+        throw new Error('Сохранённая схема отсутствует в каталоге.')
+      }
+      setMineList(groups)
+      setActiveFileId(saved.id)
+      setRetryRead((value) => value + 1)
+      transformRef.current?.resetTransform()
+    } catch (error) {
+      if (!controller.signal.aborted) setLoadError(error.message)
+    } finally {
+      if (!controller.signal.aborted) setCatalogLoading(false)
+    }
+  }
+
+  const handleUpload = async (event) => {
+    const file = event.target.files?.[0]
+    if (!file || uploadLock.current) return
+    uploadLock.current = true
+    setUploadBusy(true)
+    setUploadMessage('')
+    try {
+      validateUploadFile(file)
+      if (!rootData.uploadUrl || !rootData.csrfToken) throw new Error('Обновите страницу для получения CSRF-токена.')
+      const form = new FormData()
+      form.append('file', file)
+      const controller = new AbortController()
+      uploadController.current = controller
+      const result = await fetchJson(rootData.uploadUrl, controller.signal, {
+        method: 'POST', body: form, expectedStatus: 201, headers: { 'X-CSRFToken': rootData.csrfToken },
+      })
+      const saved = result.schema
+      if (!saved || !/^db\/[1-9][0-9]*$/.test(saved.id) ||
+          typeof saved.mine !== 'string' || typeof saved.name !== 'string') {
+        throw new Error('Сервер вернул некорректное подтверждение сохранения. Обновите каталог перед повторной загрузкой.')
+      }
+      setSavedSchema(saved)
+      setUploadMessage('Схема сохранена в БД.')
+      await openSavedSchema(saved)
+    } catch (error) {
+      if (error.name !== 'AbortError') setUploadMessage(error.message)
+    } finally {
+      uploadLock.current = false
+      setUploadBusy(false)
+      event.target.value = ''
+    }
+  }
 
   const handleExport = async (kind) => {
     setExportMenuOpen(false)
@@ -280,6 +297,7 @@ export default function App() {
         <label className="toolbar-field">
           Шахта:
           <select
+            disabled={uploadBusy || catalogLoading}
             value={activeDir}
             onChange={(e) => {
               const dir = e.target.value
@@ -304,6 +322,7 @@ export default function App() {
         <label className="toolbar-field">
           Схема:
           <select
+            disabled={uploadBusy || catalogLoading}
             value={activeFileId}
             onChange={(e) => {
               requestIdRef.current += 1
@@ -316,7 +335,7 @@ export default function App() {
           >
             {mineFiles.map((file) => (
               <option key={file.id} value={file.id}>
-                {file.name}.json
+                {file.label}
               </option>
             ))}
           </select>
@@ -369,6 +388,17 @@ export default function App() {
           )}
         </div>
 
+        {canUpload && (
+          <div className="toolbar-field">
+            <input ref={fileInputRef} type="file" accept=".json,application/json" hidden
+              disabled={uploadBusy} onChange={handleUpload} aria-label="JSON-схема" />
+            <button type="button" className="toolbar-btn" disabled={uploadBusy}
+              onClick={() => fileInputRef.current?.click()}>
+              {uploadBusy ? 'Сохранение…' : 'Загрузить JSON'}
+            </button>
+            <small>До 2 MiB · сохранение в БД</small>
+          </div>
+        )}
         <div className="toolbar-spacer" />
 
         <button type="button" className="toolbar-btn" onClick={() => transformRef.current?.zoomIn()}>
@@ -386,6 +416,14 @@ export default function App() {
         </button>
       </header>
 
+      <div role="status" aria-live="polite">
+        {uploadMessage && <p>{uploadMessage}</p>}
+        {savedSchema && !catalogLoading && !loading && (
+          <p>Схема сохранена, не удалось загрузить для просмотра.
+            <button type="button" onClick={() => openSavedSchema(savedSchema)}>Повторить чтение</button>
+          </p>
+        )}
+      </div>
       <main className="workspace">
         <ErrorBoundary>
           <TransformWrapper

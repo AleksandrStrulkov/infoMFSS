@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Начало</a> &rsaquo;
+<a href="{% url 'admin:infoMFSS_powercircuitschema_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; Загрузить JSON</div>
+{% endblock %}
+{% block content %}
+<p>Один файл .json до 2 MiB. Имя схемы берётся из имени файла, шахта — из поля mine.
+Сохранение только созданием: существующие схемы не заменяются. До 500 устройств, 500 связей и 100 локаций.</p>
+<form method="post" enctype="multipart/form-data" action="{% url 'admin:infoMFSS_powercircuitschema_upload' %}">
+{% csrf_token %}
+{{ form.as_p }}
+<input type="submit" value="Загрузить JSON" class="default">
+</form>
+{% endblock %}

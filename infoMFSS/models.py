@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, TypedDict
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection, models
 from django.utils import timezone
@@ -16,6 +17,23 @@ class NullableOptions(TypedDict):
 
 
 NULLABLE: NullableOptions = {"blank": True, "null": True}
+
+
+class PowerCircuitSchema(models.Model):
+    """Validated uploaded topology; independent of equipment inventory."""
+
+    if TYPE_CHECKING:
+        id: int
+        uploaded_by_id: int | None
+
+    name = models.CharField(max_length=200)
+    mine = models.CharField(max_length=200)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("mine", "name"), name="power_circuit_mine_name_unique")]
 
 
 class NumberMine(models.Model):

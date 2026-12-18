@@ -91,5 +91,7 @@ def test_report_post_redirect_preserves_selected_filters(route: str, client: Cli
     if route in {"project_equipment", "project_cable"}:
         assert query["subsystem"] == ["Все подсистемы"]
     else:
-        # Legacy redirects serialize model labels, not to_field_name="title" values.
-        assert query["incl_blocks"] == [str(block)]
+        assert query["incl_blocks"] == [block.title]
+    followed = client.get(response.url)
+    assert followed.status_code == 200
+    assert "error_message" not in followed.context

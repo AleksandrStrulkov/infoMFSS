@@ -108,15 +108,21 @@ class InfoFormMixin(forms.Form):
         # Добавляем "Все шахты" и реальные объекты
         all_blocks_option = InclinedBlocks.objects.filter(title="Все уклонные блоки").first()
         if all_blocks_option:
-            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = InclinedBlocks.objects.annotate(
-                custom_order=Case(
-                    When(id=all_blocks_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
-                    default=Value(1),  # Все остальные получают порядок 1
-                    output_field=IntegerField(),
+            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = (
+                InclinedBlocks.objects.annotate(
+                    custom_order=Case(
+                        When(id=all_blocks_option.id, then=Value(0)),  # "Все шахты" получает порядок 0
+                        default=Value(1),  # Все остальные получают порядок 1
+                        output_field=IntegerField(),
+                    )
                 )
-            ).order_by("custom_order", "number_mine")
+                .select_related("number_mine")
+                .order_by("custom_order", "number_mine")
+            )
         else:
-            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = InclinedBlocks.objects.all()
+            cast(forms.ModelChoiceField, self.fields["incl_blocks"]).queryset = InclinedBlocks.objects.select_related(
+                "number_mine"
+            )
 
 
 class InfoProjectFormMixin(InfoFormMixin):

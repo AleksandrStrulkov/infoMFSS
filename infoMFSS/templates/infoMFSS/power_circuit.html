@@ -8,7 +8,10 @@
     <link rel="stylesheet" href="{% static 'power-circuit/app.css' %}">
 </head>
 <body>
-    <div id="root" data-schemas-url="{% url 'mfss:power_circuit_schemas' %}"></div>
+    <div id="root" data-schemas-url="{% url 'mfss:power_circuit_schemas' %}"
+         data-can-upload="{{ can_upload_schema|yesno:'true,false' }}"
+         data-upload-url="{% url 'mfss:power_circuit_schema_upload' %}"
+         data-csrf-token="{{ csrf_token }}"></div>
     <script type="module" src="{% static 'power-circuit/app.js' %}"></script>
 </body>
 </html>

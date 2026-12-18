@@ -1,8 +1,16 @@
+from __future__ import annotations
+
 from django.urls import path
 from django.views.generic import TemplateView
 
 from infoMFSS.apps import InfomfssConfig
-from infoMFSS.power_circuit_views import PowerCircuitCatalogView, PowerCircuitSchemaView, PowerCircuitView
+from infoMFSS.power_circuit_views import (
+    PowerCircuitCatalogView,
+    PowerCircuitDatabaseSchemaView,
+    PowerCircuitSchemaView,
+    PowerCircuitUploadView,
+    PowerCircuitView,
+)
 from infoMFSS.views import (
     BeaconListView,
     BeaconView,
@@ -70,6 +78,16 @@ urlpatterns = [
     path("", MFSSPercentTemplateView.as_view(), name="home"),
     path("power-circuit/", PowerCircuitView.as_view(), name="power_circuit"),
     path("power-circuit/schemas/", PowerCircuitCatalogView.as_view(), name="power_circuit_schemas"),
+    path(
+        "power-circuit/schemas/upload/",
+        PowerCircuitUploadView.as_view(),
+        name="power_circuit_schema_upload",
+    ),
+    path(
+        "power-circuit/schemas/db/<int:pk>/",
+        PowerCircuitDatabaseSchemaView.as_view(),
+        name="power_circuit_db_schema",
+    ),
     path(
         "power-circuit/schemas/<str:mine_dir>/<str:filename>/",
         PowerCircuitSchemaView.as_view(),

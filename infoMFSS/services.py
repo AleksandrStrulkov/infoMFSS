@@ -37,6 +37,7 @@ class BaseFilterService:
         model: type[models.Model]
     else:
         model = None
+    related_fields: tuple[str, ...] = ()
     filter_config = {}
     default_order = None
     base_filter = Q()
@@ -55,7 +56,10 @@ class BaseFilterService:
             if value != ignore_value:
                 filters &= Q(**{field_path: value})
 
-        return cls.model.objects.filter(filters).order_by(cls.default_order)
+        queryset = cls.model.objects.filter(filters).order_by(cls.default_order)
+        if cls.related_fields:
+            queryset = queryset.select_related(*cls.related_fields)
+        return queryset
 
 
 class PercentService:
@@ -135,6 +139,14 @@ class PercentService:
 
 class EquipmentFilterService(BaseFilterService):
     model = Execution
+    related_fields = (
+        "equipment_install__title",
+        "equipment_install__point_phone",
+        "equipment_install__number_mine",
+        "equipment_install__subsystem",
+        "equipment_install__tunnel",
+        "equipment_install__inclined_blocks",
+    )
     default_order = "equipment_install__number_mine__title"
     base_filter = Q(execution_bool=True)
 
@@ -148,6 +160,14 @@ class EquipmentFilterService(BaseFilterService):
 
 class CableFilterService(BaseFilterService):
     model = Execution
+    related_fields = (
+        "cable_magazine__cable",
+        "cable_magazine__subsystem",
+        "cable_magazine__number_mine",
+        "cable_magazine__inclined_blocks",
+        "cable_magazine__track_from__tunnel",
+        "cable_magazine__track_to__tunnel",
+    )
     default_order = "cable_magazine__number_mine__title"
     base_filter = Q(execution_bool=True)
 
@@ -161,6 +181,16 @@ class CableFilterService(BaseFilterService):
 
 class BoxFilterService(BaseFilterService):
     model = BranchesBox
+    related_fields = (
+        "number_mine",
+        "subsystem",
+        "tunnel",
+        "inclined_blocks",
+        "equipment__title",
+        "equipment__point_phone",
+        "equipment__tunnel",
+        "equipment__inclined_blocks__number_mine",
+    )
     default_order = "number_mine"
 
     filter_config = {
@@ -172,6 +202,7 @@ class BoxFilterService(BaseFilterService):
 
 class BeaconFilterService(BaseFilterService):
     model = Beacon
+    related_fields = ("number_mine", "tunnel", "inclined_blocks")
     default_order = "number_mine"
 
     filter_config = {
@@ -221,6 +252,16 @@ class VisualFilterService(BaseFilterService):
 
 class ProjectEquipmentFilterService(BaseFilterService):
     model = EquipmentInstallation
+    related_fields = (
+        "title",
+        "subsystem",
+        "number_mine",
+        "tunnel",
+        "inclined_blocks",
+        "point_phone__tunnel",
+        "branches_box__tunnel",
+        "equipment_bool",
+    )
     default_order = "number_mine__title"
 
     filter_config = {
@@ -231,6 +272,7 @@ class ProjectEquipmentFilterService(BaseFilterService):
 
 class ProjectCableFilterService(ProjectEquipmentFilterService, BaseFilterService):
     model = CableMagazine
+    related_fields = ("cable", "subsystem", "number_mine", "inclined_blocks", "track_from__tunnel", "track_to__tunnel")
 
 
 class QuantityEqCabFilterService:

@@ -7,9 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "smoke": "node scripts/smoke_power_circuit.mjs",
+    "test:upload": "node scripts/upload_check.mjs",
+    "test:browser": "node scripts/browser_upload_check.mjs",
+    "test:postprocess": "node scripts/postprocess_check.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "dompurify": "^3.5.0",
     "jspdf": "^4.2.1",
     "mermaid": "^11.4.1",
     "react": "^18.3.1",
@@ -17,6 +21,7 @@
     "react-zoom-pan-pinch": "^3.6.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^31.0.0",
     "vite": "^5.4.11"
